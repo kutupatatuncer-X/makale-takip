@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tünel Yarışı</title>
+<style>
+  :root {
+    --bg: #05070f;
+    --panel: rgba(12, 17, 36, .92);
+    --text: #e8ecf8;
+    --muted: #9aa4c4;
+    --accent: #4dd8ff;
+    --accent2: #ffd23f;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .stage {
+    position: fixed; inset: 0;
+    overflow: hidden;
+    container-type: size;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    background: #000;
+  }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { pointer-events: none; }
+
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: safe center;
+    background: rgba(5, 7, 15, .74);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    font-size: clamp(11px, min(1.6cqw, 2.6cqh), 17px);
+    padding: 1.4em 1.2em;
+    overflow: auto;
+    text-align: center;
+    touch-action: auto;
+  }
+  .hidden { display: none !important; }
+  .overlay h1 { font-size: 2.8em; margin: 0 0 .1em; letter-spacing: .02em; }
+  .overlay h1 span { color: #ff9b2f; }
+  .overlay .sub { color: var(--muted); margin: 0 0 1.1em; max-width: 34em; line-height: 1.45; }
+  .box {
+    background: var(--panel);
+    border: 1px solid #263055;
+    border-radius: 14px;
+    padding: 1.4em 2em;
+    min-width: min(22em, 100%);
+    max-width: 100%;
+  }
+  .box h2 { margin: 0 0 .4em; font-size: 2em; }
+  .box .big { font-size: 2.4em; font-weight: 800; margin: .1em 0; color: var(--accent2); }
+  .box .stats { color: var(--muted); margin: 0 0 .4em; }
+  .box .best { color: var(--muted); margin: 0 0 1em; }
+  .box .best.new { color: #7cf9c0; font-weight: 700; }
+  .btns { display: flex; gap: .7em; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-weight: 600;
+    padding: .65em 1.3em;
+    border-radius: 8px;
+    border: 1px solid #33406e;
+    background: #18203d;
+    color: var(--text);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .btn:hover { background: #222c52; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #04121a; }
+  .btn.primary:hover { background: #7ae3ff; }
+  .help {
+    display: grid; grid-template-columns: auto auto; gap: .3em 1.2em;
+    text-align: left; color: #c6d0ee; font-size: .92em; margin: 0 auto 1.2em;
+  }
+  .help b { color: var(--accent); font-weight: 600; }
+
+  .corner {
+    position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+    display: flex; gap: .5em;
+    font-size: clamp(13px, 1.6cqw, 18px);
+    z-index: 5;
+  }
+  .corner button {
+    font: inherit;
+    width: 2.4em; height: 2.4em;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(0,0,0,.4);
+    color: #fff;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .lbPanel {
+    margin-top: 1.1em;
+    background: var(--panel);
+    border: 1px solid #263055;
+    border-radius: 12px;
+    padding: .7em 1.2em;
+    width: min(30em, 100%);
+  }
+  .lbPanel h3 { margin: 0 0 .4em; font-size: 1em; }
+  .lb { width: 100%; border-collapse: collapse; font-size: .9em; }
+  .lb th { color: var(--muted); font-weight: 600; text-align: left; padding: .2em .5em; border-bottom: 1px solid #263055; }
+  .lb td { padding: .22em .5em; text-align: left; }
+  .lb td:first-child, .lb th:first-child { width: 2em; color: var(--muted); }
+  .lb tr.me td { color: #7cf9c0; font-weight: 700; background: rgba(124, 249, 192, .08); }
+  .lbEmpty { color: var(--muted); margin: .3em 0; font-size: .9em; }
+  #overBoardWrap { margin: 0 0 1.1em; text-align: left; }
+  .nameForm { margin-bottom: .8em; }
+  .nameForm label { display: block; font-weight: 700; color: #7cf9c0; margin-bottom: .4em; text-align: center; }
+  .nameForm .row { display: flex; gap: .5em; justify-content: center; }
+  .nameForm input {
+    font: inherit;
+    padding: .55em .8em;
+    border-radius: 8px;
+    border: 1px solid #33406e;
+    background: #0b1020;
+    color: var(--text);
+    width: 12em;
+  }
+  .nameForm input:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+
+  #loading { font-size: 18px; color: var(--muted); }
+  #loading.err { color: #ff8a8a; }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="hud"></canvas>
+
+  <div class="overlay" id="loadingOv"><p id="loading">Yükleniyor…</p></div>
+
+  <div class="overlay hidden" id="menu">
+    <h1>Tünel <span>Yarışı</span></h1>
+    <p class="sub">Uzay istasyonunun dar koridorlarında son hızla uç. Kirişlerin, blokların ve karşıdan gelen gemilerin arasındaki boşluktan geç; ne kadar yakından geçersen o kadar çok puan!</p>
+    <div class="help" id="helpGrid"></div>
+    <div class="btns">
+      <button class="btn primary" data-act="start">▶ Başla</button>
+      <a class="btn" href="aksiyon-oyunlari.html">← Oyun menüsü</a>
+    </div>
+    <div class="lbPanel">
+      <h3>🏁 Tünel Yarışı · En iyi 5</h3>
+      <div id="menuBoard"></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="pause">
+    <div class="box">
+      <h2>Duraklatıldı</h2>
+      <div class="btns" style="margin-top:1em">
+        <button class="btn primary" data-act="resume">Devam et</button>
+        <button class="btn" data-act="menu">Menüye dön</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="over">
+    <div class="box">
+      <h2>Kalkan tükendi!</h2>
+      <p class="big" id="overScore">0</p>
+      <p class="stats" id="overStats"></p>
+      <p class="best" id="overBest"></p>
+      <div id="overBoardWrap">
+        <form id="nameForm" class="nameForm hidden" autocomplete="off">
+          <label for="nameInput">🏆 İlk 5'e girdin! Adını yaz:</label>
+          <div class="row">
+            <input id="nameInput" maxlength="12" placeholder="Adın">
+            <button class="btn primary" type="submit">Kaydet</button>
+          </div>
+        </form>
+        <div id="overBoard"></div>
+      </div>
+      <div class="btns">
+        <button class="btn primary" data-act="retry">Tekrar oyna</button>
+        <button class="btn" data-act="menu">Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="corner">
+    <button id="btnMute" title="Ses aç/kapat (M)">🔊</button>
+    <button id="btnFull" title="Tam ekran (F)">⛶</button>
+    <button id="btnPause" class="hidden" title="Duraklat (P)">⏸</button>
+  </div>
+</div>
+
+<script type="module">
+"use strict";
+
+// ================== Three.js yükleme (CDN, yedekli) ==================
+const CDNS = [
+  "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "https://unpkg.com/three@0.160.0/build/three.module.min.js"
+];
+let THREE = null;
+for (const url of CDNS) {
+  try { THREE = await import(url); break; } catch (e) { console.warn("Three.js yüklenemedi:", url, e); }
+}
+const $ = id => document.getElementById(id);
+if (!THREE) {
+  $("loading").textContent = "3B motor yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.";
+  $("loading").classList.add("err");
+  throw new Error("three.js yok");
+}
+
+// ================== Yardımcılar ==================
+const rand = (a, b) => a + Math.random() * (b - a);
+const randi = (a, b) => Math.floor(rand(a, b + 1));
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const isTouch = window.matchMedia("(pointer: coarse)").matches;
+const FONT = '"Segoe UI", system-ui, sans-serif';
+
+// ================== Kayıtlar ==================
+const STORE = "tunelYarisi.v1";
+let saved = { best: 0, muted: false, board: [], lastName: "" };
+try { saved = Object.assign(saved, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
+if (!Array.isArray(saved.board)) saved.board = [];
+// İlk açılışta ses tercihini oyun menüsünden devral
+if (localStorage.getItem(STORE) === null) {
+  try { saved.muted = !!JSON.parse(localStorage.getItem("aksiyonOyunlari.v1") || "{}").muted; } catch (e) {}
+}
+function persist() { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) {} }
+
+const BOARD_SIZE = 5;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("tr-TR"); };
+const fmtDist = m => (m >= 1000 ? (m / 1000).toFixed(2) + " km" : Math.floor(m) + " m");
+function renderBoard(el, highlight) {
+  const board = saved.board;
+  el.innerHTML = board.length
+    ? `<table class="lb"><thead><tr><th>#</th><th>Ad</th><th>Puan</th><th>Mesafe</th><th>Tarih</th></tr></thead><tbody>${
+        board.map((e, i) => `<tr class="${i === highlight ? "me" : ""}"><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.score}</td><td>${fmtDist(e.dist)}</td><td>${fmtDate(e.date)}</td></tr>`).join("")
+      }</tbody></table>`
+    : `<p class="lbEmpty">Henüz kayıt yok. İlk rekoru sen kır!</p>`;
+}
+let pendingEntry = null;
+function commitPending(name) {
+  if (!pendingEntry) return -1;
+  const entry = Object.assign(pendingEntry, { name: name || "Pilot" });
+  pendingEntry = null;
+  saved.board = saved.board.concat(entry).sort((a, b) => b.score - a.score).slice(0, BOARD_SIZE);
+  if (name) saved.lastName = name;
+  persist();
+  return saved.board.indexOf(entry);
+}
+
+// ================== Ses ==================
+let actx = null, engine = null;
+function ac() {
+  if (saved.muted) return null;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  } catch (e) { return null; }
+}
+function tone(freq, dur, type = "square", vol = 0.04, slide = 0) {
+  const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol, freq = 1200) {
+  const a = ac(); if (!a) return;
+  const len = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+  const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
+  f.type = "lowpass"; f.frequency.value = freq;
+  s.buffer = buf; g.gain.value = vol;
+  s.connect(f).connect(g).connect(a.destination);
+  s.start();
+}
+// Sürekli motor uğultusu (hıza göre perde)
+function engineStart() {
+  const a = ac(); if (!a || engine) return;
+  const o1 = a.createOscillator(), o2 = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain();
+  o1.type = "sawtooth"; o2.type = "triangle";
+  f.type = "lowpass"; f.frequency.value = 500;
+  g.gain.value = 0;
+  o1.connect(f); o2.connect(f); f.connect(g).connect(a.destination);
+  o1.start(); o2.start();
+  engine = { o1, o2, f, g };
+}
+function engineSet(speedFrac, on) {
+  if (!engine || !actx) return;
+  const t = actx.currentTime;
+  engine.o1.frequency.setTargetAtTime(55 + speedFrac * 70, t, 0.1);
+  engine.o2.frequency.setTargetAtTime(110 + speedFrac * 140, t, 0.1);
+  engine.f.frequency.setTargetAtTime(380 + speedFrac * 900, t, 0.1);
+  engine.g.gain.setTargetAtTime(on && !saved.muted ? 0.025 : 0, t, 0.08);
+}
+const sfx = {
+  hit: () => { noise(0.45, 0.22, 900); tone(160, 0.4, "sawtooth", 0.05, -100); },
+  shipHit: () => { noise(0.6, 0.26, 1400); tone(240, 0.35, "square", 0.04, -180); },
+  near: () => { tone(1320, 0.07, "square", 0.025); setTimeout(() => tone(1760, 0.1, "square", 0.025), 55); },
+  whoosh: () => noise(0.25, 0.08, 2400),
+  start: () => [392, 523, 659, 784].forEach((f, i) => setTimeout(() => tone(f, 0.14, "square", 0.03), i * 90)),
+  over: () => { noise(1, 0.25, 700); tone(90, 0.9, "sawtooth", 0.06, -50); },
+  warn: () => tone(880, 0.12, "square", 0.03)
+};
+function refreshMuteBtn() { $("btnMute").textContent = saved.muted ? "🔇" : "🔊"; }
+function toggleMute() {
+  saved.muted = !saved.muted; persist(); refreshMuteBtn();
+  if (!saved.muted) { ac(); engineStart(); }
+}
+
+// ================== Tam ekran ==================
+function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement; }
+function toggleFull() {
+  const el = $("stage");
+  try {
+    if (fsElement()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        const p = req.call(el, { navigationUI: "hide" });
+        if (p && p.then) p.then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) {} }).catch(() => {});
+      }
+    }
+  } catch (e) {}
+}
+const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+if (!fsSupported) $("btnFull").classList.add("hidden");
+
+// ================== Sabitler ==================
+const HW = 4, HH = 3;            // koridorun yarı genişliği / yarı yüksekliği
+const SEG_LEN = 12;              // bir koridor parçasının boyu
+const SEG_COUNT = 17;            // aynı anda var olan parça sayısı (≈204 birim)
+const LIM_X = 3.25, LIM_Y = 2.3; // geminin gidebileceği sınırlar
+const SHIP = { hx: 0.5, hy: 0.28, hz: 0.6 };   // oyuncu gemisinin çarpışma kutusu
+const NEAR_DIST = 0.5;           // kıl payı eşiği (kutular arası boşluk)
+const MIN_GAP = 1.7;             // her engel deseninde bırakılan en küçük boşluk
+const SPEED_MIN = 28, SPEED_MAX = 105;
+const SAFE_SEGS = 5;             // başlangıçta boş geçen parça sayısı
+
+// ================== Renderer & sahne ==================
+const glCanvas = $("gl");
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !isTouch, powerPreference: "high-performance" });
+renderer.setClearColor(0x02040a);
+let pixelRatio = Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 1.75);
+const scene = new THREE.Scene();
+const FOG_COLOR = 0x03060f;
+scene.fog = new THREE.Fog(FOG_COLOR, 60, SEG_LEN * (SEG_COUNT - 2));
+const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.1, 1200);
+camera.rotation.order = "ZXY";
+scene.add(camera);
+
+// ---------- Birleştirilmiş, vertex-renkli geometri üretici ----------
+// Bütün koridor tek bir ışıksız malzemeyle çizilir: gölgelendirme vertex rengine "pişirilir".
+// Böylece her parça tek çizim çağrısı olur; telefonda da hızlı.
+const LIGHT_DIR = new THREE.Vector3(0.3, 0.85, 0.45).normalize();
+class Builder {
+  constructor() { this.pos = []; this.col = []; }
+  // shade=false: ışık kaynağı gibi parlak, tek renk
+  box(w, h, d, x, y, z, color, { rotZ = 0, rotY = 0, shade = true } = {}) {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, rotY, rotZ));
+    m.setPosition(x, y, z);
+    g.applyMatrix4(m);
+    this._add(g, color, shade);
+    g.dispose();
+    return this;
+  }
+  geom(geo, matrix, color, shade = true) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (matrix) g.applyMatrix4(matrix);
+    this._add(g, color, shade);
+    g.dispose();
+    return this;
+  }
+  _add(g, color, shade) {
+    g.computeVertexNormals();
+    const p = g.attributes.position, n = g.attributes.normal;
+    const c = new THREE.Color(color), tmp = new THREE.Color(), v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      this.pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      if (shade) {
+        v.set(n.getX(i), n.getY(i), n.getZ(i));
+        const k = 0.5 + 0.5 * Math.max(0, v.dot(LIGHT_DIR)) + 0.12 * Math.abs(v.z);
+        tmp.copy(c).multiplyScalar(Math.min(1.15, k));
+      } else tmp.copy(c);
+      this.col.push(tmp.r, tmp.g, tmp.b);
+    }
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+const vcMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+const C = {
+  panel: 0xe9edf3, panel2: 0xd5dbe5, seam: 0x59616f, rib: 0x8a93a3, ribDark: 0x4a5160,
+  orange: 0xff8a1e, blue: 0x3fc8ff, blueDim: 0x2a7fd0, floor: 0xbcc4d0, dark: 0x262b36
+};
+
+// ---------- Koridor parçası şablonları ----------
+// Parça yerel koordinatı: z ∈ [-SEG_LEN, 0]; 0 kameraya yakın uç.
+function addRib(b, z) {
+  // Parça başındaki çerçeve halkası
+  const t = 0.35, d = 0.6;
+  b.box(2 * HW, t, d, 0, HH - t / 2, z, C.rib);
+  b.box(2 * HW, t, d, 0, -HH + t / 2, z, C.rib);
+  b.box(t, 2 * HH, d, -HW + t / 2, 0, z, C.rib);
+  b.box(t, 2 * HH, d, HW - t / 2, 0, z, C.rib);
+  const k = 0.9; // köşe pahları
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    b.box(k * 1.6, 0.4, d + 0.02, sx * (HW - k * 0.45), sy * (HH - k * 0.45), z, C.ribDark, { rotZ: sx * sy * -Math.PI / 4 });
+  }
+  // Çerçevedeki küçük mavi lambalar
+  for (const sx of [-1, 1]) b.box(0.12, 0.5, d + 0.06, sx * (HW - 0.36), 0, z, C.blue, { shade: false });
+}
+function addFloorCeil(b) {
+  const L = SEG_LEN, zc = -L / 2;
+  // Zemin ve tavan: üç panel + aralarında ek yeri
+  for (const sy of [-1, 1]) {
+    const y = sy * (HH + 0.1);
+    for (let i = 0; i < 3; i++) {
+      const pl = L / 3 - 0.12;
+      b.box(2 * HW - 0.4, 0.2, pl, 0, y, -(i + 0.5) * (L / 3), sy < 0 ? C.floor : C.panel2);
+    }
+    b.box(2 * HW, 0.18, L, 0, y + sy * 0.03, zc, C.seam);
+    // Mavi ışık hattı (ortada)
+    b.box(0.16, 0.05, L, 0, sy * (HH - 0.02), zc, sy < 0 ? C.blue : C.blueDim, { shade: false });
+  }
+  // Köşelerdeki pahlı paneller + boyuna mavi ışık hatları
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    b.box(1.3, 0.16, L, sx * (HW - 0.4), sy * (HH - 0.4), zc, C.panel2, { rotZ: sx * sy * -Math.PI / 4 });
+    b.box(0.08, 0.08, L, sx * (HW - 0.62), sy * (HH - 0.62), zc, C.blue, { shade: false });
+  }
+}
+function addWall(b, sx) {
+  const L = SEG_LEN, x = sx * (HW + 0.1);
+  // Beyaz paneller (2 sıra × 3), aralarda koyu ek yerleri
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+    const pl = L / 3 - 0.14, ph = HH - 0.12;
+    b.box(0.2, ph, pl, x, (j - 0.5) * HH, -(i + 0.5) * (L / 3), (i + j) % 2 ? C.panel : C.panel2);
+  }
+  b.box(0.18, 2 * HH, L, x + sx * 0.03, 0, -L / 2, C.seam);
+  // Turuncu şeritler
+  b.box(0.08, 0.32, L, sx * (HW - 0.02), -0.9, -L / 2, C.orange);
+  b.box(0.08, 0.1, L, sx * (HW - 0.02), -0.55, -L / 2, C.orange);
+  // Mavi ışık hattı
+  b.box(0.06, 0.07, L, sx * (HW - 0.03), 1.25, -L / 2, C.blue, { shade: false });
+}
+function addWindow(b, sx) {
+  // Duvar açılır: alt/üst denizlik + ince dikmeler, dışarısı görünür
+  const L = SEG_LEN, x = sx * (HW + 0.1);
+  b.box(0.3, 0.8, L, x, -HH + 0.4, -L / 2, C.panel2);
+  b.box(0.3, 0.6, L, x, HH - 0.3, -L / 2, C.panel2);
+  b.box(0.1, 0.12, L, sx * (HW - 0.05), -HH + 0.85, -L / 2, C.orange);
+  b.box(0.06, 0.06, L, sx * (HW - 0.06), HH - 0.62, -L / 2, C.blue, { shade: false });
+  for (const z of [-L / 3, -2 * L / 3]) b.box(0.25, 2 * HH, 0.25, x, 0, z, C.rib);
+}
+function buildSegment(kind) {
+  const b = new Builder();
+  addRib(b, -0.3);
+  addFloorCeil(b);
+  if (kind === "closed") { addWall(b, -1); addWall(b, 1); }
+  else {
+    const openL = kind === "openL" || kind === "openB", openR = kind === "openR" || kind === "openB";
+    openL ? addWindow(b, -1) : addWall(b, -1);
+    openR ? addWindow(b, 1) : addWall(b, 1);
+  }
+  return b.build();
+}
+const SEG_GEO = {
+  closed: buildSegment("closed"),
+  openL: buildSegment("openL"),
+  openR: buildSegment("openR"),
+  openB: buildSegment("openB")
+};
+
+// ---------- Engel kutuları ----------
+const obstacleGeoCache = new Map();
+function obstacleGeo(w, h, d) {
+  const key = `${w.toFixed(2)},${h.toFixed(2)},${d.toFixed(2)}`;
+  let g = obstacleGeoCache.get(key);
+  if (g) return g;
+  const b = new Builder();
+  b.box(w, h, d, 0, 0, 0, 0x4b5260);
+  // Ön yüzde turuncu-koyu ikaz şeritleri ve kenar çizgileri
+  const f = d / 2 + 0.02;
+  const long = w >= h;
+  const len = long ? w : h, n = Math.max(2, Math.floor(len / 0.9));
+  for (let i = 0; i < n; i++) {
+    if (i % 2) continue;
+    const s = (i + 0.5) / n - 0.5;
+    if (long) b.box(len / n, h * 0.55, 0.04, s * len, 0, f, C.orange, { shade: false });
+    else b.box(w * 0.55, len / n, 0.04, 0, s * len, f, C.orange, { shade: false });
+  }
+  const e = 0.07;
+  b.box(w + e, e, 0.05, 0, h / 2, f, 0xffc27a, { shade: false });
+  b.box(w + e, e, 0.05, 0, -h / 2, f, 0xffc27a, { shade: false });
+  b.box(e, h + e, 0.05, w / 2, 0, f, 0xffc27a, { shade: false });
+  b.box(e, h + e, 0.05, -w / 2, 0, f, 0xffc27a, { shade: false });
+  g = b.build();
+  obstacleGeoCache.set(key, g);
+  return g;
+}
+
+// ---------- Karşıdan gelen küçük gemi ----------
+const ENEMY = { hx: 0.85, hy: 0.38, hz: 1.1 };
+const enemyGeo = (() => {
+  const b = new Builder();
+  b.box(0.7, 0.42, 2.0, 0, 0, 0, 0x5e6878);                 // gövde
+  b.box(0.5, 0.25, 0.8, 0, 0.26, 0.2, 0x2f3846);            // kokpit kabarcığı
+  b.box(1.7, 0.08, 0.9, 0, -0.05, -0.2, 0x7a8494);          // kanat
+  b.box(0.08, 0.5, 0.6, -0.85, 0.05, -0.3, 0x5e6878);       // kanat uçları
+  b.box(0.08, 0.5, 0.6, 0.85, 0.05, -0.3, 0x5e6878);
+  // Mavi ışıklar: kanat uçları, burun ve motorlar
+  b.box(0.1, 0.12, 0.62, -0.9, 0.05, -0.3, C.blue, { shade: false });
+  b.box(0.1, 0.12, 0.62, 0.9, 0.05, -0.3, C.blue, { shade: false });
+  b.box(0.5, 0.08, 0.06, 0, 0.05, 1.01, 0x9fe8ff, { shade: false });
+  b.box(0.22, 0.22, 0.1, -0.2, 0, -1.02, 0x6fdcff, { shade: false });
+  b.box(0.22, 0.22, 0.1, 0.2, 0, -1.02, 0x6fdcff, { shade: false });
+  return b.build();
+})();
+// Gemiler bize doğru geldiği için burun +z yönünde olmalı
+const glowTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d");
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.3, "rgba(120,210,255,.6)"); r.addColorStop(1, "rgba(60,140,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const glowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0x8fdcff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+
+// ---------- Dış uzay: yıldızlar ve halka yapılar ----------
+const space = new THREE.Group();
+scene.add(space);
+{
+  const N = isTouch ? 1400 : 2400, p = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = rand(500, 900), s = Math.sqrt(1 - u * u);
+    p[i * 3] = Math.cos(a) * s * r; p[i * 3 + 1] = u * r; p[i * 3 + 2] = Math.sin(a) * s * r;
+    const t = Math.random(), k = rand(0.55, 1);
+    col[i * 3] = k * (t < 0.2 ? 1 : 0.85); col[i * 3 + 1] = k * 0.9; col[i * 3 + 2] = k * (t > 0.7 ? 1 : 0.85);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  space.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, fog: false })));
+  // Uzak bulutsu tabakası
+  const neb = new THREE.Mesh(new THREE.SphereGeometry(950, 16, 12), new THREE.MeshBasicMaterial({
+    side: THREE.BackSide, fog: false, transparent: true, opacity: 0.55,
+    map: (() => {
+      const c = document.createElement("canvas"); c.width = 256; c.height = 128;
+      const g2 = c.getContext("2d");
+      g2.fillStyle = "#010208"; g2.fillRect(0, 0, 256, 128);
+      for (let i = 0; i < 14; i++) {
+        const x = rand(0, 256), y = rand(30, 98), r = rand(18, 55);
+        const gr = g2.createRadialGradient(x, y, 0, x, y, r);
+        const hue = pick(["40,70,160", "120,40,140", "20,110,150"]);
+        gr.addColorStop(0, `rgba(${hue},.35)`); gr.addColorStop(1, `rgba(${hue},0)`);
+        g2.fillStyle = gr; g2.fillRect(0, 0, 256, 128);
+      }
+      return new THREE.CanvasTexture(c);
+    })()
+  }));
+  space.add(neb);
+}
+const rings = [];
+function makeRing(radius) {
+  const grp = new THREE.Group();
+  const tube = radius * 0.07;
+  const b = new Builder();
+  b.geom(new THREE.TorusGeometry(radius, tube, 10, 48), null, 0x8a94a6);
+  b.geom(new THREE.TorusGeometry(radius - tube * 1.1, tube * 0.18, 4, 64), null, 0x6fd0ff, false);
+  // Kollar ve merkez gövde
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Matrix4().makeRotationZ(i * Math.PI / 2);
+    m.multiply(new THREE.Matrix4().makeTranslation(radius / 2, 0, 0));
+    b.geom(new THREE.BoxGeometry(radius, tube * 0.5, tube * 0.5), m, 0x6b7384);
+  }
+  b.geom(new THREE.CylinderGeometry(radius * 0.12, radius * 0.12, radius * 0.5, 16).rotateX(Math.PI / 2), null, 0x9aa3b3);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2;
+    b.box(tube * 0.5, tube * 0.5, tube * 0.6, Math.cos(a) * radius, Math.sin(a) * radius, tube * 1.05, i % 3 ? 0xffa040 : 0x8fe4ff, { shade: false });
+  }
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  grp.add(new THREE.Mesh(b.build(), mat));
+  return grp;
+}
+for (const [r, x, y, z, ry] of [[120, -420, 60, -500, 0.6], [80, 380, -40, -350, -0.9], [160, 300, 160, -800, -0.4], [60, -300, -120, -150, 1.2]]) {
+  const ring = makeRing(r);
+  ring.position.set(x, y, z);
+  ring.rotation.set(rand(-0.3, 0.3), ry, 0);
+  ring.userData = { spin: rand(0.03, 0.08) * (Math.random() < 0.5 ? -1 : 1), drift: rand(0.03, 0.06), base: z };
+  space.add(ring);
+  rings.push(ring);
+}
+// Uzak bir gezegen
+{
+  const c = document.createElement("canvas"); c.width = 128; c.height = 64;
+  const g = c.getContext("2d");
+  for (let y = 0; y < 64; y++) { g.fillStyle = `hsl(${20 + Math.sin(y * 0.4) * 10}, 45%, ${30 + Math.sin(y * 0.23) * 12}%)`; g.fillRect(0, y, 128, 1); }
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(140, 24, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), fog: false }));
+  planet.position.set(-520, -260, -700);
+  space.add(planet);
+}
+
+// ================== Koridor parçaları ve engeller ==================
+const segments = [];
+for (let i = 0; i < SEG_COUNT; i++) {
+  const grp = new THREE.Group();
+  const mesh = new THREE.Mesh(SEG_GEO.closed, vcMat);
+  mesh.matrixAutoUpdate = false;
+  grp.add(mesh);
+  scene.add(grp);
+  segments.push({ grp, mesh, kind: "closed", z: 0, pattern: null });
+}
+const enemies = [];
+let gen = null; // üretici durumu
+
+// Bir engel deseni: kutular segment-yerel (cx, cy, cz) merkez + (hx, hy, hz) yarı boyutlarla
+function box(x0, x1, y0, y1, z = -SEG_LEN / 2, d = 0.9) {
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: z, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2, hz: d / 2 };
+}
+const PATTERNS = {
+  // Enine kiriş (yatay): üstünden ya da altından geç
+  hBeam(d) { const y = rand(-1.6, 1.6), t = rand(0.9, 1.3 + d * 0.5); return [box(-HW, HW, y - t / 2, y + t / 2)]; },
+  // Dikey kiriş: sağından ya da solundan geç
+  vBeam(d) { const x = rand(-2.4, 2.4), t = rand(1.0, 1.5 + d * 0.6); return [box(x - t / 2, x + t / 2, -HH, HH)]; },
+  // Haç: dört köşeden birinden geç
+  cross() {
+    const x = rand(-1.2, 1.2), y = rand(-0.8, 0.8), t = 1.0;
+    return [box(-HW, HW, y - t / 2, y + t / 2), box(x - t / 2, x + t / 2, -HH, y - t / 2), box(x - t / 2, x + t / 2, y + t / 2, HH)];
+  },
+  // İki yatay kiriş arasında yarık
+  hSlot(d) {
+    const g = rand(MIN_GAP + 0.5, 2.6) - d * 0.6, gy = rand(-LIM_Y + g / 2, LIM_Y - g / 2);
+    return [box(-HW, HW, -HH, gy - g / 2), box(-HW, HW, gy + g / 2, HH)];
+  },
+  // Duvarlardan çıkan iki blok arasında dikey yarık
+  vSlot(d) {
+    const g = rand(MIN_GAP + 0.6, 2.8) - d * 0.6, gx = rand(-LIM_X + g / 2, LIM_X - g / 2);
+    return [box(-HW, gx - g / 2, -HH, HH, undefined, 2.2), box(gx + g / 2, HW, -HH, HH, undefined, 2.2)];
+  },
+  // Tek duvardan çıkan büyük blok
+  sideBlock(d) {
+    const s = Math.random() < 0.5 ? -1 : 1, reach = rand(3.6, 4.6 + d * 0.8);
+    const x0 = s < 0 ? -HW : HW - reach, x1 = s < 0 ? -HW + reach : HW;
+    return [box(x0, x1, -HH, HH, undefined, rand(1.5, 3))];
+  },
+  // Zeminden ya da tavandan çıkan blok
+  floorBlock(d) {
+    const s = Math.random() < 0.5 ? -1 : 1, reach = rand(2.8, 3.4 + d * 0.6);
+    const y0 = s < 0 ? -HH : HH - reach, y1 = s < 0 ? -HH + reach : HH;
+    return [box(-HW, HW, y0, y1, undefined, rand(1.2, 2.5))];
+  },
+  // Ortada tek pencere bırakan perde (zor)
+  window(d) {
+    const gw = rand(2.2, 2.8) - d * 0.4, gh = rand(MIN_GAP + 0.3, 2.2) - d * 0.3;
+    const gx = rand(-LIM_X + gw / 2, LIM_X - gw / 2), gy = rand(-LIM_Y + gh / 2, LIM_Y - gh / 2);
+    return [
+      box(-HW, gx - gw / 2, -HH, HH), box(gx + gw / 2, HW, -HH, HH),
+      box(gx - gw / 2, gx + gw / 2, -HH, gy - gh / 2), box(gx - gw / 2, gx + gw / 2, gy + gh / 2, HH)
+    ];
+  }
+};
+// Zorluğa göre desen ağırlıkları
+function choosePattern(d) {
+  const w = {
+    hBeam: 3, vBeam: 3, sideBlock: 2.5, floorBlock: 2,
+    hSlot: 1 + d * 2, vSlot: 1 + d * 2, cross: 0.5 + d * 2, window: Math.max(0, d - 0.25) * 4
+  };
+  let tot = 0; for (const k in w) tot += w[k];
+  let r = Math.random() * tot;
+  for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+  return "hBeam";
+}
+
+function clearPattern(seg) {
+  if (!seg.pattern) return;
+  for (const m of seg.pattern.meshes) seg.grp.remove(m);
+  seg.pattern = null;
+}
+function setPattern(seg, name, boxes) {
+  clearPattern(seg);
+  const meshes = boxes.map(b => {
+    const m = new THREE.Mesh(obstacleGeo(b.hx * 2, b.hy * 2, b.hz * 2), vcMat);
+    m.position.set(b.cx, b.cy, b.cz);
+    m.updateMatrix(); m.matrixAutoUpdate = false;
+    seg.grp.add(m);
+    return m;
+  });
+  seg.pattern = { name, boxes, meshes, hit: false, passed: false, minGap: Infinity };
+}
+
+function setKind(seg, kind) {
+  seg.kind = kind;
+  seg.mesh.geometry = SEG_GEO[kind];
+}
+
+// Parça en uzak noktaya taşındığında içeriği yeniden üretilir
+function regenSegment(seg) {
+  clearPattern(seg);
+  gen.count++;
+  const d = difficulty();
+  if (gen.count <= SAFE_SEGS) { setKind(seg, gen.count === 3 ? "openB" : "closed"); return; }
+
+  // Önceden planlanmış gemi akını: önce boş koridor, sonra gemiler
+  if (gen.enemyPlan > 0) {
+    setKind(seg, Math.random() < 0.25 ? pick(["openL", "openR"]) : "closed");
+    gen.enemyPlan--;
+    if (gen.enemyPlan === 0) { spawnEnemyWave(seg.z - SEG_LEN / 2); gen.nextAt = gen.count + obstacleSpacing(d); }
+    return;
+  }
+  const ready = gen.count >= gen.nextAt;
+  if (ready && gen.sinceEnemy > 7 && Math.random() < 0.12 + d * 0.12) {
+    // Gemi, oyuncuya ulaşana kadar koridor üzerinde ilerleyeceği mesafe kadar boş parça bırak
+    const v = gen.speedRef, se = gen.enemySpeed = rand(9, 14 + d * 6);
+    const span = SEG_LEN * SEG_COUNT * se / (v + se);
+    gen.enemyPlan = Math.ceil(span / SEG_LEN) + 1;
+    gen.sinceEnemy = 0;
+    setKind(seg, "closed");
+    gen.enemyPlan--;
+    return;
+  }
+  gen.sinceEnemy++;
+
+  // Pencereli (açık) bölüm: dışarıdaki yıldızlar ve halkalar görünür, engel yok
+  if (gen.windowRun > 0) { gen.windowRun--; setKind(seg, gen.windowKind); return; }
+  if (Math.random() < 0.07) {
+    gen.windowKind = pick(["openL", "openR", "openB", "openB"]);
+    gen.windowRun = randi(1, 3);
+    setKind(seg, gen.windowKind);
+    return;
+  }
+  setKind(seg, "closed");
+  // Engeller arası mesafe hıza göre ayarlanır: oyuncuya her engel arasında
+  // en az REACT saniyelik tepki süresi kalır (zorlukla birlikte kısalır).
+  if (ready && Math.random() < 0.75 + d * 0.25) {
+    let name = choosePattern(d);
+    if (name === gen.lastPattern && Math.random() < 0.6) name = choosePattern(d);
+    setPattern(seg, name, PATTERNS[name](d));
+    gen.lastPattern = name;
+    gen.nextAt = gen.count + obstacleSpacing(d);
+  }
+}
+
+function obstacleSpacing(d) {
+  const react = 0.95 - 0.3 * d;
+  return Math.max(1, Math.ceil(gen.speedRef * react / SEG_LEN));
+}
+const enemyPool = [];
+function spawnEnemyWave(z) {
+  const d = difficulty();
+  const n = Math.random() < 0.35 + d * 0.4 ? 2 : 1;
+  const used = [];
+  for (let i = 0; i < n; i++) {
+    let x, y, tries = 0;
+    do {
+      x = rand(-LIM_X + 0.6, LIM_X - 0.6); y = rand(-LIM_Y + 0.2, LIM_Y - 0.2); tries++;
+    } while (tries < 20 && used.some(u => Math.abs(u.x - x) < 2.4 && Math.abs(u.y - y) < 1.6));
+    used.push({ x, y });
+    let e = enemyPool.pop();
+    if (!e) {
+      const grp = new THREE.Group();
+      grp.add(new THREE.Mesh(enemyGeo, vcMat));
+      for (const gx of [-0.2, 0.2]) { const s = new THREE.Sprite(glowMat); s.scale.set(0.9, 0.9, 1); s.position.set(gx, 0, -1.1); grp.add(s); }
+      const head = new THREE.Sprite(glowMat); head.scale.set(1.3, 0.6, 1); head.position.set(0, 0.05, 1.05); grp.add(head);
+      e = { grp };
+    }
+    Object.assign(e, {
+      x, y, z: z - i * 6, x0: x, y0: y,
+      vrel: gen.enemySpeed,
+      wob: rand(0.4, 0.9), wobA: rand(0, 0.6), ph: rand(0, 6.28),
+      hit: false, passed: false, minGap: Infinity
+    });
+    e.grp.position.set(x, y, e.z);
+    scene.add(e.grp);
+    enemies.push(e);
+  }
+}
+
+// ================== Oyun durumu ==================
+const S = {
+  state: "loading",
+  t: 0, dist: 0, bonus: 0, score: 0,
+  speed: SPEED_MIN, speedMul: 1,
+  shield: 100, inv: 0, sinceHit: 99,
+  x: 0, y: 0, vx: 0, vy: 0,
+  bank: 0, pitch: 0, shake: 0, flash: 0, nearFlash: 0,
+  nearCount: 0, combo: 0, comboT: 0,
+  popups: []
+};
+function difficulty() { return clamp(S.t / 150, 0, 1); }
+function baseSpeed() { return SPEED_MIN + (SPEED_MAX - SPEED_MIN) * (1 - Math.exp(-S.t / 80)); }
+
+function resetWorld() {
+  gen = { count: 0, nextAt: SAFE_SEGS + 1, sinceEnemy: 0, enemyPlan: 0, enemySpeed: 12, windowRun: 0, windowKind: "openB", lastPattern: "", speedRef: SPEED_MIN };
+  for (const e of enemies) { scene.remove(e.grp); enemyPool.push(e); }
+  enemies.length = 0;
+  for (let i = 0; i < SEG_COUNT; i++) {
+    const seg = segments[i];
+    seg.z = -i * SEG_LEN + 2;
+    seg.grp.position.z = seg.z;
+    regenSegment(seg);
+  }
+}
+function resetRun() {
+  Object.assign(S, {
+    t: 0, dist: 0, bonus: 0, score: 0, speed: SPEED_MIN, speedMul: 1,
+    shield: 100, inv: 0, sinceHit: 99, x: 0, y: 0, vx: 0, vy: 0,
+    bank: 0, pitch: 0, shake: 0, flash: 0, nearFlash: 0, nearCount: 0, combo: 0, comboT: 0, popups: []
+  });
+  resetWorld();
+}
+
+// ================== Çarpışma ==================
+// Engeller ileri (+z) hareket ettiği için bir karede çok yol alabilir: önceki ve şimdiki z
+// arasını kapsayan "süpürülmüş" aralık kullanılır, böylece yüksek hızda tünelleme olmaz.
+function gapXY(b, bx, by) {
+  const gx = Math.abs(S.x - bx) - (b.hx + SHIP.hx);
+  const gy = Math.abs(S.y - by) - (b.hy + SHIP.hy);
+  return Math.max(gx, gy); // <0 ise iki eksende de çakışma var
+}
+function zOverlap(zPrev, zNow, hz) {
+  const lo = Math.min(zPrev, zNow) - hz, hi = Math.max(zPrev, zNow) + hz;
+  return lo <= SHIP.hz && hi >= -SHIP.hz;
+}
+function testPattern(seg, dz) {
+  const p = seg.pattern;
+  if (!p || p.passed) return;
+  let anyAhead = false, overlapping = false;
+  for (const b of p.boxes) {
+    const zNow = seg.z + b.cz, zPrev = zNow - dz;
+    if (zNow - b.hz <= SHIP.hz) anyAhead = true;
+    if (!zOverlap(zPrev, zNow, b.hz)) continue;
+    overlapping = true;
+    const g = gapXY(b, b.cx, b.cy);
+    if (g < 0 && !p.hit && S.inv <= 0) { p.hit = true; onHit(25, "beam"); }
+    p.minGap = Math.min(p.minGap, g);
+  }
+  if (!anyAhead && !overlapping) { p.passed = true; if (!p.hit) checkNear(p.minGap); }
+}
+function testEnemy(e, dz) {
+  if (e.passed) return;
+  const b = ENEMY;
+  if (zOverlap(e.z - dz, e.z, b.hz)) {
+    const g = gapXY(b, e.x, e.y);
+    if (g < 0 && !e.hit && S.inv <= 0) { e.hit = true; onHit(35, "ship"); }
+    e.minGap = Math.min(e.minGap, g);
+  } else if (e.z - b.hz > SHIP.hz) { e.passed = true; if (!e.hit) checkNear(e.minGap, true); }
+}
+function checkNear(minGap, isShip) {
+  if (!(minGap < NEAR_DIST) || minGap < 0) return;
+  S.combo = S.comboT > 0 ? S.combo + 1 : 1;
+  S.comboT = 3;
+  const mult = Math.min(S.combo, 4);
+  const pts = Math.round((isShip ? 80 : 50) * (1 + (S.speed - SPEED_MIN) / 70) * mult);
+  S.bonus += pts; S.nearCount++;
+  S.nearFlash = 1;
+  S.popups.push({ text: `KIL PAYI! +${pts}` + (mult > 1 ? `  ×${mult}` : ""), t: 1.3 });
+  sfx.near();
+}
+function onHit(dmg, kind) {
+  S.shield = Math.max(0, S.shield - dmg);
+  S.inv = 1.0; S.sinceHit = 0;
+  S.shake = 0.5; S.flash = 1;
+  S.speedMul = 0.55;
+  S.combo = 0; S.comboT = 0;
+  kind === "ship" ? sfx.shipHit() : sfx.hit();
+  if (navigator.vibrate && isTouch) try { navigator.vibrate(120); } catch (e) {}
+  if (S.shield <= 0) gameOver();
+}
+
+// ================== Girdi ==================
+const keys = new Set();
+const input = { mode: "keys", mx: 0, my: 0, tx: 0, ty: 0, dragging: false, lastX: 0, lastY: 0, pid: null };
+const stage = $("stage");
+window.addEventListener("keydown", e => {
+  if (e.target instanceof HTMLInputElement) return;
+  if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+  keys.add(e.code);
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) input.mode = "keys";
+  if (e.repeat) return;
+  if (e.code === "KeyM") { toggleMute(); return; }
+  if (e.code === "KeyF") { toggleFull(); return; }
+  if (S.state === "menu") { if (e.code === "Enter" || e.code === "Space") startGame(); }
+  else if (S.state === "play") { if (e.code === "Escape" || e.code === "KeyP") pause(); }
+  else if (S.state === "paused") {
+    if (e.code === "Escape") toMenu();
+    else if (["KeyP", "Space", "Enter"].includes(e.code)) resume();
+  } else if (S.state === "over") {
+    if (performance.now() - S.overAt < 900) return;
+    if (e.code === "Enter" || e.code === "Space") startGame();
+    else if (e.code === "Escape") toMenu();
+  }
+});
+window.addEventListener("keyup", e => keys.delete(e.code));
+window.addEventListener("blur", () => { keys.clear(); pause(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+
+const glEl = $("gl");
+glEl.addEventListener("pointermove", e => {
+  if (e.pointerType === "mouse") {
+    const r = glEl.getBoundingClientRect();
+    // Fare imleci ekranın ortasına göre hedef konumu belirler
+    input.mx = clamp(((e.clientX - r.left) / r.width - 0.5) * 2.4, -1, 1);
+    input.my = clamp(-((e.clientY - r.top) / (r.height * 0.78) - 0.5) * 2.4, -1, 1);
+    input.mode = "mouse";
+  } else if (input.dragging && e.pointerId === input.pid) {
+    // Parmakla sürükleme: göreli hareket
+    const k = 9 / Math.min(window.innerWidth, window.innerHeight * 1.6);
+    input.tx = clamp(input.tx + (e.clientX - input.lastX) * k, -LIM_X, LIM_X);
+    input.ty = clamp(input.ty - (e.clientY - input.lastY) * k, -LIM_Y, LIM_Y);
+    input.lastX = e.clientX; input.lastY = e.clientY;
+  }
+});
+glEl.addEventListener("pointerdown", e => {
+  ac(); engineStart();
+  if (e.pointerType !== "mouse") {
+    input.mode = "touch"; input.dragging = true; input.pid = e.pointerId;
+    input.lastX = e.clientX; input.lastY = e.clientY;
+    input.tx = S.x; input.ty = S.y;
+    try { glEl.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+});
+["pointerup", "pointercancel"].forEach(ev => glEl.addEventListener(ev, e => { if (e.pointerId === input.pid) { input.dragging = false; input.pid = null; } }));
+glEl.addEventListener("contextmenu", e => e.preventDefault());
+
+function steer(dt) {
+  const ACC = 90, MAXV = 12, DAMP = 9;
+  let ax = 0, ay = 0;
+  const kx = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+  const ky = (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0) - (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0);
+  if (kx || ky || input.mode === "keys") {
+    ax = kx * ACC; ay = ky * ACC;
+    if (!kx) ax = -S.vx * DAMP;
+    if (!ky) ay = -S.vy * DAMP;
+  } else {
+    // Hedef konuma yay-sönüm ile yönel
+    const tx = input.mode === "mouse" ? input.mx * LIM_X : input.tx;
+    const ty = input.mode === "mouse" ? input.my * LIM_Y : input.ty;
+    ax = (tx - S.x) * 70 - S.vx * 14;
+    ay = (ty - S.y) * 70 - S.vy * 14;
+  }
+  S.vx = clamp(S.vx + ax * dt, -MAXV, MAXV);
+  S.vy = clamp(S.vy + ay * dt, -MAXV, MAXV);
+  S.x += S.vx * dt; S.y += S.vy * dt;
+  if (S.x < -LIM_X) { S.x = -LIM_X; S.vx = Math.max(0, S.vx); }
+  if (S.x > LIM_X) { S.x = LIM_X; S.vx = Math.min(0, S.vx); }
+  if (S.y < -LIM_Y) { S.y = -LIM_Y; S.vy = Math.max(0, S.vy); }
+  if (S.y > LIM_Y) { S.y = LIM_Y; S.vy = Math.min(0, S.vy); }
+}
+
+// ================== Güncelleme ==================
+function update(dt) {
+  S.t += dt;
+  S.speedMul += (1 - S.speedMul) * Math.min(1, dt * 0.9);
+  S.speed = baseSpeed() * S.speedMul;
+  gen.speedRef = baseSpeed();
+  const dz = S.speed * dt;
+  S.dist += dz;
+  steer(dt);
+
+  // Koridor parçalarını ilerlet, arkada kalanı en öne taşı
+  let farZ = Infinity;
+  for (const seg of segments) farZ = Math.min(farZ, seg.z);
+  for (const seg of segments) {
+    seg.z += dz;
+    testPattern(seg, dz);
+  }
+  for (const seg of segments) {
+    if (seg.z - SEG_LEN > 4) {
+      farZ = Math.min(...segments.map(s => s.z));
+      seg.z = farZ - SEG_LEN;
+      regenSegment(seg);
+    }
+    seg.grp.position.z = seg.z;
+  }
+  // Gemiler
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    const edz = dz + e.vrel * dt;
+    e.z += edz;
+    e.ph += dt * e.wob * 2;
+    e.x = clamp(e.x0 + Math.sin(e.ph) * e.wobA, -LIM_X + 0.3, LIM_X - 0.3);
+    testEnemy(e, edz);
+    e.grp.position.set(e.x, e.y, e.z);
+    e.grp.rotation.z = Math.cos(e.ph) * e.wobA * 0.5;
+    if (e.z > 12) { scene.remove(e.grp); enemies.splice(i, 1); enemyPool.push(e); }
+    else if (!e.warned && e.z > -45) { e.warned = true; sfx.whoosh(); }
+  }
+
+  if (S.state !== "play") return;
+  S.inv = Math.max(0, S.inv - dt);
+  S.sinceHit += dt;
+  if (S.sinceHit > 4) S.shield = Math.min(100, S.shield + dt * 1.5);
+  S.comboT = Math.max(0, S.comboT - dt);
+  S.score = Math.floor(S.dist) + S.bonus;
+}
+
+// ================== Çizim (3B) ==================
+const camTarget = new THREE.Vector3();
+function updateCamera(dt) {
+  const fFrac = clamp((S.speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN), 0, 1);
+  const fov = 70 + fFrac * 26;
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+  // Dönüşte yana yatma ve hafif yunuslama
+  const bankT = -S.vx * 0.03, pitchT = S.vy * 0.025;
+  S.bank += (bankT - S.bank) * Math.min(1, dt * 6);
+  S.pitch += (pitchT - S.pitch) * Math.min(1, dt * 6);
+  let sx = 0, sy = 0;
+  if (S.shake > 0) { sx = rand(-1, 1) * S.shake * 0.25; sy = rand(-1, 1) * S.shake * 0.25; S.shake = Math.max(0, S.shake - dt * 1.4); }
+  const hum = Math.sin(performance.now() * 0.031) * 0.006 * fFrac;
+  camera.position.set(S.x + sx, S.y + sy + hum, 0);
+  camera.rotation.set(S.pitch, -S.vx * 0.012, S.bank);
+  // Uzay arka planı kameraya yapışık; halkalar yavaşça kayar (paralaks)
+  space.position.set(S.x * 0.98, S.y * 0.98, 0);
+  for (const r of rings) {
+    r.rotation.z += r.userData.spin * dt;
+    r.position.z += S.speed * r.userData.drift * dt;
+    if (r.position.z > 250) r.position.z = -900;
+  }
+}
+
+// ================== Kokpit ve gösterge (2B) ==================
+const hud = $("hud");
+const hc = hud.getContext("2d");
+let VW = 1, VH = 1, hudScale = 1, cockpitCache = null;
+const speedLines = Array.from({ length: 46 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random(), s: rand(0.6, 1.4) }));
+
+function resize() {
+  VW = window.innerWidth; VH = window.innerHeight;
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(VW, VH, false);
+  camera.aspect = VW / VH;
+  camera.updateProjectionMatrix();
+  const hdpr = Math.min(window.devicePixelRatio || 1, 2);
+  hud.width = Math.round(VW * hdpr); hud.height = Math.round(VH * hdpr);
+  hc.setTransform(hdpr, 0, 0, hdpr, 0, 0);
+  hudScale = Math.min(VW / 1280, VH / 720) * (VW < VH ? 1.35 : 1);
+  cockpitCache = buildCockpit(hdpr);
+}
+window.addEventListener("resize", resize);
+
+// Kokpitin sabit kısmı (cam çerçevesi + panel gövdesi) bir kez çizilip önbelleğe alınır
+function cockpitGeom() {
+  const panelH = Math.max(VH * 0.2, Math.min(VH * 0.26, 150 * hudScale + 40));
+  const pTop = VH - panelH;
+  const inset = VW * 0.12;
+  return { panelH, pTop, inset };
+}
+function buildCockpit(hdpr) {
+  const c = document.createElement("canvas");
+  c.width = Math.round(VW * hdpr); c.height = Math.round(VH * hdpr);
+  const g = c.getContext("2d");
+  g.setTransform(hdpr, 0, 0, hdpr, 0, 0);
+  const { pTop, inset } = cockpitGeom();
+  const fw = Math.max(18, VW * 0.035); // çerçeve kalınlığı
+  const frameGrad = g.createLinearGradient(0, 0, VW, 0);
+  frameGrad.addColorStop(0, "#1a1f2a"); frameGrad.addColorStop(0.5, "#2b3242"); frameGrad.addColorStop(1, "#1a1f2a");
+
+  // Ön cam çerçevesi: üst kemer ve iki eğik dikme
+  g.fillStyle = "#151a24";
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(VW, 0); g.lineTo(VW, VH * 0.07);
+  g.quadraticCurveTo(VW / 2, -VH * 0.02, 0, VH * 0.07);
+  g.closePath(); g.fill();
+  for (const s of [-1, 1]) {
+    const x0 = s < 0 ? 0 : VW;
+    g.beginPath();
+    g.moveTo(x0, VH * 0.04);
+    g.lineTo(x0 + s * -fw * 1.2, VH * 0.06);
+    g.lineTo(x0 + s * -(inset - fw * 0.2), pTop + 8);
+    g.lineTo(x0 + s * -(inset + fw * 1.4), pTop + 8);
+    g.lineTo(x0 + s * -(inset + fw * 1.4), VH);
+    g.lineTo(x0, VH);
+    g.closePath();
+    g.fillStyle = "#171c27"; g.fill();
+    // dikme üzerinde ince turuncu kenar ve perçinler
+    g.strokeStyle = "rgba(255,138,30,.55)"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x0 + s * -fw * 1.2, VH * 0.06); g.lineTo(x0 + s * -(inset - fw * 0.2), pTop + 8); g.stroke();
+    g.fillStyle = "#3a4254";
+    for (let i = 1; i < 6; i++) {
+      const t = i / 6;
+      const px = x0 + s * -(fw * 0.6 + (inset - fw) * t * 0.92), py = VH * 0.06 + (pTop - VH * 0.06) * t;
+      g.beginPath(); g.arc(px, py, Math.max(2, fw * 0.12), 0, 7); g.fill();
+    }
+  }
+  // Üst kemerde ince mavi ışık
+  g.strokeStyle = "rgba(77,216,255,.5)"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(fw * 1.2, VH * 0.065); g.quadraticCurveTo(VW / 2, -VH * 0.015, VW - fw * 1.2, VH * 0.065); g.stroke();
+
+  // Panel gövdesi
+  g.beginPath();
+  g.moveTo(0, pTop + VH * 0.06);
+  g.lineTo(inset, pTop);
+  g.lineTo(VW - inset, pTop);
+  g.lineTo(VW, pTop + VH * 0.06);
+  g.lineTo(VW, VH); g.lineTo(0, VH); g.closePath();
+  const pg = g.createLinearGradient(0, pTop, 0, VH);
+  pg.addColorStop(0, "#2a3141"); pg.addColorStop(0.08, "#1c2230"); pg.addColorStop(1, "#0c0f16");
+  g.fillStyle = pg; g.fill();
+  g.strokeStyle = "#ff8a1e"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, pTop + VH * 0.06); g.lineTo(inset, pTop); g.lineTo(VW - inset, pTop); g.lineTo(VW, pTop + VH * 0.06); g.stroke();
+  // Panel üzerindeki küçük düğme sıraları (süs)
+  const cols = ["#ff5c5c", "#ffd23f", "#7cf9c0", "#4dd8ff"];
+  const u = 10 * hudScale + 3;
+  for (const s of [-1, 1]) {
+    const cx = s < 0 ? VW * 0.1 : VW * 0.9;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+      g.fillStyle = "#0a0d14"; g.fillRect(cx + (i - 2) * u * 1.6, pTop + VH * 0.08 + j * u * 1.6, u, u);
+      g.fillStyle = cols[(i + j) % 4]; g.globalAlpha = 0.65;
+      g.fillRect(cx + (i - 2) * u * 1.6 + 2, pTop + VH * 0.08 + j * u * 1.6 + 2, u - 4, u - 4);
+      g.globalAlpha = 1;
+    }
+  }
+  return c;
+}
+
+function drawHud(dt) {
+  const g = hc;
+  g.clearRect(0, 0, VW, VH);
+  const fFrac = clamp((S.speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN), 0, 1);
+  const playing = S.state === "play" || S.state === "paused" || S.state === "over";
+
+  // Hız çizgileri: yalnızca ekran kenarlarında, hızla uzar
+  if (playing) {
+    const cx = VW / 2, cy = VH * 0.42, R = Math.hypot(VW, VH) * 0.55;
+    g.lineCap = "round";
+    for (const l of speedLines) {
+      if (S.state === "play") l.r += dt * (0.6 + fFrac * 2.4) * l.s;
+      if (l.r > 1) { l.r = 0.35 + Math.random() * 0.1; l.a = Math.random() * Math.PI * 2; l.s = rand(0.6, 1.4); }
+      const r0 = R * l.r, r1 = r0 + R * (0.04 + fFrac * 0.16) * l.s;
+      const ca = Math.cos(l.a), sa = Math.sin(l.a);
+      const alpha = (0.08 + fFrac * 0.4) * Math.min(1, (l.r - 0.35) * 4);
+      g.strokeStyle = `rgba(200,235,255,${alpha.toFixed(3)})`;
+      g.lineWidth = 1 + fFrac * 1.5;
+      g.beginPath(); g.moveTo(cx + ca * r0, cy + sa * r0); g.lineTo(cx + ca * r1, cy + sa * r1); g.stroke();
+    }
+  }
+
+  // Çarpma ve kıl payı ekran efektleri
+  if (S.flash > 0) {
+    const gr = g.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.2, VW / 2, VH / 2, Math.max(VW, VH) * 0.75);
+    gr.addColorStop(0, "rgba(255,40,40,0)"); gr.addColorStop(1, `rgba(255,40,40,${(0.55 * S.flash).toFixed(3)})`);
+    g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
+    S.flash = Math.max(0, S.flash - dt * 1.8);
+  }
+  if (S.nearFlash > 0) {
+    g.strokeStyle = `rgba(124,249,192,${(0.6 * S.nearFlash).toFixed(3)})`;
+    g.lineWidth = 10; g.strokeRect(5, 5, VW - 10, VH - 10);
+    S.nearFlash = Math.max(0, S.nearFlash - dt * 2.5);
+  }
+
+  // Nişangah
+  if (S.state === "play") {
+    g.strokeStyle = "rgba(124,230,255,.55)"; g.lineWidth = 1.5;
+    const cx = VW / 2, cy = VH * 0.42, r = 14 * hudScale + 6;
+    g.beginPath(); g.arc(cx, cy, r, 0.3, Math.PI - 0.3); g.stroke();
+    g.beginPath(); g.arc(cx, cy, r, Math.PI + 0.3, -0.3); g.stroke();
+    g.beginPath(); g.moveTo(cx - r * 1.8, cy); g.lineTo(cx - r * 1.2, cy); g.moveTo(cx + r * 1.2, cy); g.lineTo(cx + r * 1.8, cy); g.stroke();
+  }
+
+  // Kokpit (sabit kısım) – çarpmada hafif sarsılır
+  g.save();
+  if (S.shake > 0) g.translate(rand(-1, 1) * S.shake * 10, rand(-1, 1) * S.shake * 6);
+  if (cockpitCache) g.drawImage(cockpitCache, 0, 0, VW, VH);
+  drawGauges(g, fFrac);
+  g.restore();
+
+  // Üst bilgi: puan, mesafe
+  g.save();
+  g.textBaseline = "top"; g.textAlign = "left";
+  g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 6;
+  const fs = Math.round(20 * hudScale + 6);
+  g.font = `bold ${fs}px ${FONT}`;
+  g.fillStyle = "#fff";
+  const pad = Math.max(14, VW * 0.04);
+  g.fillText(`Puan ${S.score}`, pad, VH * 0.085);
+  g.font = `600 ${Math.round(fs * 0.7)}px ${FONT}`;
+  g.fillStyle = "#c6d0ee";
+  g.fillText(`Mesafe ${fmtDist(S.dist)}`, pad, VH * 0.085 + fs * 1.2);
+  if (S.combo > 1 && S.comboT > 0) { g.fillStyle = "#7cf9c0"; g.fillText(`Kıl payı serisi ×${Math.min(S.combo, 4)}`, pad, VH * 0.085 + fs * 2.1); }
+  // Uçan yazılar
+  g.textAlign = "center";
+  for (const p of S.popups) {
+    const a = Math.min(1, p.t * 2);
+    g.globalAlpha = a;
+    g.font = `800 ${Math.round(fs * 1.25)}px ${FONT}`;
+    g.fillStyle = "#7cf9c0";
+    g.fillText(p.text, VW / 2, VH * 0.2 - (1.3 - p.t) * 30);
+    if (S.state === "play") p.t -= dt;
+  }
+  g.globalAlpha = 1;
+  S.popups = S.popups.filter(p => p.t > 0);
+  if (S.state === "play" && S.t < 2.5) {
+    g.font = `800 ${Math.round(fs * 1.6)}px ${FONT}`;
+    g.fillStyle = `rgba(255,210,63,${Math.min(1, (2.5 - S.t) * 1.5).toFixed(2)})`;
+    g.fillText("BOŞLUKLARDAN GEÇ!", VW / 2, VH * 0.25);
+  }
+  g.restore();
+}
+
+// Dijital hız göstergesi ve kalkan çubuğu
+function drawGauges(g, fFrac) {
+  const { panelH, pTop } = cockpitGeom();
+  const cx = VW / 2;
+  const sw = Math.min(VW * 0.24, 300 * hudScale + 60), sh = panelH * 0.52;
+  const top = pTop + panelH * 0.14;
+  const gap = Math.max(10, VW * 0.012);
+  // --- Hız ekranı (solda)
+  let x = cx - sw - gap / 2;
+  screenBox(g, x, top, sw, sh);
+  const kmh = Math.round(S.speed * 36);
+  g.textBaseline = "middle"; g.textAlign = "right";
+  g.font = `700 ${Math.round(sh * 0.5)}px "Courier New", ui-monospace, monospace`;
+  g.fillStyle = "rgba(77,216,255,.12)";
+  g.fillText("8888", x + sw * 0.74, top + sh * 0.44);
+  g.fillStyle = "#6fe3ff"; g.shadowColor = "#4dd8ff"; g.shadowBlur = 8;
+  g.fillText(String(kmh).padStart(4, " "), x + sw * 0.74, top + sh * 0.44);
+  g.shadowBlur = 0;
+  g.textAlign = "left"; g.font = `600 ${Math.round(sh * 0.16)}px ${FONT}`; g.fillStyle = "#8fb8d0";
+  g.fillText("km/sa", x + sw * 0.77, top + sh * 0.52);
+  g.fillText("HIZ", x + sw * 0.06, top + sh * 0.16);
+  // hız çubuğu
+  const bx = x + sw * 0.06, bw = sw * 0.88, by = top + sh * 0.8, bh = sh * 0.09;
+  g.fillStyle = "#0a1a24"; g.fillRect(bx, by, bw, bh);
+  const sg = g.createLinearGradient(bx, 0, bx + bw, 0);
+  sg.addColorStop(0, "#2a8fd0"); sg.addColorStop(0.7, "#6fe3ff"); sg.addColorStop(1, "#ffffff");
+  g.fillStyle = sg; g.fillRect(bx, by, bw * clamp(S.speed / SPEED_MAX, 0, 1), bh);
+
+  // --- Kalkan ekranı (sağda)
+  x = cx + gap / 2;
+  screenBox(g, x, top, sw, sh);
+  const sh01 = S.shield / 100;
+  const colr = sh01 > 0.5 ? "#7cf9c0" : sh01 > 0.25 ? "#ffd23f" : "#ff5c5c";
+  g.textAlign = "left"; g.textBaseline = "middle";
+  g.font = `600 ${Math.round(sh * 0.16)}px ${FONT}`; g.fillStyle = "#8fb8d0";
+  g.fillText("KALKAN", x + sw * 0.06, top + sh * 0.16);
+  g.textAlign = "right";
+  g.font = `700 ${Math.round(sh * 0.26)}px "Courier New", ui-monospace, monospace`;
+  g.fillStyle = colr;
+  g.fillText(`%${Math.ceil(S.shield)}`, x + sw * 0.94, top + sh * 0.17);
+  const n = 10, segW = (sw * 0.88) / n;
+  const blink = S.inv > 0 && Math.floor(performance.now() / 90) % 2;
+  for (let i = 0; i < n; i++) {
+    const fill = clamp(sh01 * n - i, 0, 1);
+    const sx = x + sw * 0.06 + i * segW;
+    g.fillStyle = "#14202a"; g.fillRect(sx + 1, top + sh * 0.38, segW - 3, sh * 0.48);
+    if (fill > 0 && !blink) {
+      g.fillStyle = colr; g.globalAlpha = 0.35 + 0.65 * fill;
+      g.fillRect(sx + 1, top + sh * 0.38 + sh * 0.48 * (1 - fill), segW - 3, sh * 0.48 * fill);
+      g.globalAlpha = 1;
+    }
+  }
+  if (sh01 <= 0.25 && S.state === "play" && Math.floor(performance.now() / 300) % 2) {
+    g.textAlign = "center"; g.fillStyle = "#ff5c5c"; g.font = `800 ${Math.round(sh * 0.2)}px ${FONT}`;
+    g.fillText("KALKAN KRİTİK", cx, pTop - sh * 0.25);
+  }
+}
+function screenBox(g, x, y, w, h) {
+  g.fillStyle = "#05080d";
+  g.strokeStyle = "#3a4458"; g.lineWidth = 2;
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x, y, w, h, 8); else g.rect(x, y, w, h);
+  g.fill(); g.stroke();
+  g.fillStyle = "rgba(77,216,255,.04)";
+  for (let yy = y + 3; yy < y + h; yy += 4) g.fillRect(x + 2, yy, w - 4, 1);
+}
+
+// ================== Durum yönetimi ==================
+function show(id) {
+  for (const o of ["loadingOv", "menu", "pause", "over"]) $(o).classList.toggle("hidden", o !== id);
+  $("btnPause").classList.toggle("hidden", S.state !== "play");
+}
+function renderMenu() {
+  const rows = isTouch
+    ? [["Sürükle", "Parmağını ekranda kaydırarak yönlendir"], ["Kıl payı", "Engellerin çok yakınından geç: bonus puan"], ["Kalkan", "Çarpınca azalır, biterse oyun biter"]]
+    : [["Fare / Ok / WASD", "Sağa-sola, yukarı-aşağı yönlendir"], ["P / Esc", "Duraklat"], ["M · F", "Ses · Tam ekran"], ["Kıl payı", "Engellerin çok yakınından geç: bonus puan"]];
+  $("helpGrid").innerHTML = rows.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join("");
+  renderBoard($("menuBoard"), -1);
+}
+function startGame() {
+  if (pendingEntry) commitPending(saved.lastName);
+  resetRun();
+  keys.clear();
+  input.tx = 0; input.ty = 0; input.mx = 0; input.my = 0;
+  S.state = "play";
+  show(null);
+  ac(); engineStart(); sfx.start();
+}
+function toMenu() {
+  if (pendingEntry) commitPending(saved.lastName);
+  S.state = "menu";
+  resetRun();
+  renderMenu();
+  show("menu");
+}
+function pause() { if (S.state !== "play") return; S.state = "paused"; show("pause"); }
+function resume() { if (S.state !== "paused") return; S.state = "play"; keys.clear(); show(null); }
+function gameOver() {
+  if (S.state !== "play") return;
+  S.state = "over";
+  S.overAt = performance.now();
+  S.score = Math.floor(S.dist) + S.bonus;
+  sfx.over();
+  const s = S.score;
+  $("overScore").textContent = `Puan: ${s}`;
+  $("overStats").textContent = `Mesafe ${fmtDist(S.dist)} · ${S.nearCount} kıl payı · en yüksek hız ${Math.round(baseSpeed() * 36)} km/sa`;
+  const bestEl = $("overBest");
+  if (s > saved.best) { saved.best = s; persist(); bestEl.textContent = "🏆 Yeni rekor!"; bestEl.classList.add("new"); }
+  else { bestEl.textContent = `Rekor: ${saved.best}`; bestEl.classList.remove("new"); }
+  const board = saved.board;
+  const qualifies = s > 0 && (board.length < BOARD_SIZE || s > board[board.length - 1].score);
+  pendingEntry = qualifies ? { score: s, dist: Math.floor(S.dist), date: new Date().toISOString() } : null;
+  $("nameForm").classList.toggle("hidden", !qualifies);
+  $("nameInput").value = saved.lastName || "";
+  renderBoard($("overBoard"), -1);
+  setTimeout(() => {
+    if (S.state !== "over") return;
+    show("over");
+    if (pendingEntry && !isTouch) { $("nameInput").focus(); $("nameInput").select(); }
+  }, 900);
+}
+
+$("nameForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const idx = commitPending($("nameInput").value.trim());
+  $("nameForm").classList.add("hidden");
+  $("nameInput").blur();
+  renderBoard($("overBoard"), idx);
+});
+document.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => {
+  const act = b.dataset.act;
+  if (act === "start" || act === "retry") startGame();
+  else if (act === "resume") resume();
+  else if (act === "menu") toMenu();
+}));
+$("btnPause").addEventListener("click", pause);
+$("btnMute").addEventListener("click", toggleMute);
+$("btnFull").addEventListener("click", toggleFull);
+
+// ================== Ana döngü ==================
+// Uyarlanabilir çözünürlük: kare süresi uzun kalırsa piksel oranı düşürülür
+let last = performance.now(), perfAcc = 0, perfN = 0, perfCool = 2;
+function loop(t) {
+  const raw = (t - last) / 1000;
+  const dt = Math.min(raw, 0.05);
+  last = t;
+  if (S.state === "play") update(dt);
+  else if (S.state === "menu") {
+    // Menüde arka planda yavaşça uçuş (çarpışma yok)
+    S.t = 0; S.speed = 18; S.x *= 0.95; S.y *= 0.95;
+    const dz = S.speed * dt;
+    for (const seg of segments) {
+      seg.z += dz;
+      if (seg.z - SEG_LEN > 4) {
+        seg.z = Math.min(...segments.map(s => s.z)) - SEG_LEN;
+        clearPattern(seg);
+        setKind(seg, Math.random() < 0.18 ? pick(["openL", "openR", "openB"]) : "closed");
+      }
+      seg.grp.position.z = seg.z;
+    }
+  }
+  if (S.state === "play" || S.state === "over" || S.state === "menu") updateCamera(S.state === "over" ? dt * 0.3 : dt);
+  engineSet(clamp((S.speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN), 0, 1), S.state === "play");
+  renderer.render(scene, camera);
+  drawHud(S.state === "paused" ? 0 : dt);
+
+  perfCool -= raw;
+  if (perfCool < 0 && document.visibilityState === "visible") {
+    perfAcc += raw; perfN++;
+    if (perfN >= 60) {
+      const avg = perfAcc / perfN;
+      if (avg > 1 / 45 && pixelRatio > 0.75) { pixelRatio = Math.max(0.75, pixelRatio - 0.25); resize(); perfCool = 1.5; }
+      perfAcc = 0; perfN = 0;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// Test ve hata ayıklama için küçük bir kapı
+window.__tunel = {
+  S, segments, enemies, PATTERNS, SEG_LEN, SEG_COUNT, HW, HH, LIM_X, LIM_Y, SHIP, ENEMY, MIN_GAP,
+  update, startGame, gameOver, renderer, input, setPattern, clearPattern, setKind, toMenu, get gen() { return gen; }, spawnEnemyWave, difficulty, choosePattern
+};
+
+refreshMuteBtn();
+resize();
+resetRun();
+S.state = "menu";
+renderMenu();
+show("menu");
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

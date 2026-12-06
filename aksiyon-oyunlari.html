@@ -57,10 +57,13 @@
   .overlay .sub { color: var(--muted); margin: 0 0 1.4em; }
   .grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1em;
+    grid-template-columns: repeat(5, 1fr);
+    gap: .9em;
     width: 100%;
-    max-width: 62em;
+    max-width: 72em;
+  }
+  @container (max-width: 900px) {
+    .grid { grid-template-columns: repeat(3, 1fr); }
   }
   @container (max-width: 640px) {
     .grid { grid-template-columns: repeat(2, 1fr); gap: .6em; }
@@ -83,6 +86,9 @@
     box-shadow: 0 6px 24px rgba(77, 216, 255, .18);
     outline: none;
   }
+  a.card { text-decoration: none; }
+  .card.ext { border-color: #6b4a1e; }
+  .card.ext .tag { font-size: .7em; font-weight: 700; color: #ff9b2f; letter-spacing: .05em; }
   .card .ico { font-size: 2.6em; line-height: 1.1; }
   .card .nm { font-weight: 700; font-size: 1.15em; }
   .card .ds { color: var(--muted); font-size: .9em; min-height: 2.6em; }
@@ -1398,6 +1404,16 @@
 
   // ================== Oyun yönetimi ==================
   const GAMES = [shooter, dodge, flappy, platformer];
+  // 5) Tünel Yarışı: ayrı sayfada çalışan 3B oyun
+  const TUNNEL = {
+    href: "tunel-yarisi.html", name: "Tünel Yarışı", icon: "🛸",
+    desc: "İstasyon koridorunda son hızla uç, engellerin arasından geç.",
+    help: "Fare / ok tuşları / WASD ile yönlendir",
+    touchHelp: "Parmağınla sürükleyerek yönlendir"
+  };
+  function tunnelBest() {
+    try { return Number(JSON.parse(localStorage.getItem("tunelYarisi.v1") || "{}").best) || 0; } catch (e) { return 0; }
+  }
   let game = null, state = "menu", overAt = 0;
 
   function show(id) {
@@ -1414,10 +1430,18 @@
         <span class="ds">${g.desc}</span>
         <span class="hl">${isTouch ? g.touchHelp : g.help}</span>
         <span class="bs">Rekor: ${getBest(g.id)}</span>
-      </button>`).join("");
+      </button>`).join("") + `
+      <a class="card ext" href="${TUNNEL.href}">
+        <span class="ico">${TUNNEL.icon}</span>
+        <span class="nm">${TUNNEL.name}</span>
+        <span class="tag">YENİ · 3B</span>
+        <span class="ds">${TUNNEL.desc}</span>
+        <span class="hl">${isTouch ? TUNNEL.touchHelp : TUNNEL.help}</span>
+        <span class="bs">Rekor: ${tunnelBest()}</span>
+      </a>`;
     $("foot").textContent = isTouch
       ? "Sağ üstteki düğmelerle sesi kapatabilir, oyunu duraklatabilirsin."
-      : "Klavye: 1–4 oyun seç · P duraklat · Esc menü · M ses";
+      : "Klavye: 1–5 oyun seç · P duraklat · Esc menü · M ses";
     renderBoard($("menuBoard"), getBoard("uzay"), -1);
   }
   function start(g) {
@@ -1495,6 +1519,7 @@
     if (state === "menu") {
       const n = Number(e.key);
       if (n >= 1 && n <= GAMES.length) start(GAMES[n - 1]);
+      else if (n === GAMES.length + 1) location.href = TUNNEL.href;
     } else if (state === "play") {
       if (e.code === "Escape" || e.code === "KeyP") pause();
     } else if (state === "paused") {
@@ -1543,7 +1568,7 @@
 
   $("grid").addEventListener("click", e => {
     const card = e.target.closest(".card");
-    if (card) start(GAMES[Number(card.dataset.i)]);
+    if (card && card.dataset.i !== undefined) start(GAMES[Number(card.dataset.i)]);
   });
   document.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => {
     const act = b.dataset.act;
@@ -1575,6 +1600,9 @@
     clearEdges();
     requestAnimationFrame(loop);
   }
+
+  // Tünel Yarışı'ndan geri dönüldüğünde (tarayıcı önbelleği) rekoru tazele
+  window.addEventListener("pageshow", () => { if (state === "menu") renderMenu(); });
 
   refreshMuteBtn();
   renderMenu();
