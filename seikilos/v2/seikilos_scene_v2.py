@@ -2,9 +2,9 @@
 Seikilos stele - procedural Blender scene, version 2.
 
 Run with an installed Blender:
-    blender -b -P seikilos_scene_v2.py -- --render previews
+    blender -b -P seikilos_scene_v2.py -- --render stills
 or with the official `bpy` module:
-    python seikilos_scene_v2.py --render previews
+    python seikilos_scene_v2.py --render stills
 
 --render none | stills | animatic | final      (final refuses to run without --approved)
 
