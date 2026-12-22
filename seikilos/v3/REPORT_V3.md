@@ -42,4 +42,5 @@ if anything protected has changed.
     python refine_v3.py --render animatic    # 336 frames, 14 s
 
 The script needs the `../v2` folder. `final` (4K) refuses to run without `--approved`.
+`previews/comparison_v2_left_v3_right.jpg` shows both versions side by side.
 Image credits and licences: `../references/README.md`.
