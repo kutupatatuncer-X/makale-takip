@@ -56,7 +56,7 @@ FRAMES = FPS * SECONDS
 SHOT = [
     (0.0, -20.0, 4.70, 0.20, 0.40, 2.8),    # establishing, slightly low
     (4.0, -15.0, 2.05, 0.30, 0.325, 3.2),   # end of approach
-    (8.0,   3.0, 1.12, 0.38, 0.320, 5.0),   # orbit has revealed the text
+    (8.0,   3.0, 1.26, 0.38, 0.320, 5.0),   # orbit has revealed the text
     (12.0,  5.0, 0.44, 0.315, 0.264, 11.0), # musical notation, lines 6 and 7
 ]
 FOCUS_RADIUS = 0.099               # front face, measured from the axis
@@ -545,10 +545,10 @@ def scatter(rng, meshes, name, xy, scale, col, sink=0.0, sway=0.0, tilt=.12,
                       operation="ADD").outputs[0]
             return n.add("ShaderNodeTexNoise", {
                 "Vector": v, "Scale": scale_, "Detail": 1.0}).outputs[0]
-        slow = n.ramp(gust(.55, 1.5), .30, .72)
-        quick = n.math("SUBTRACT", gust(2.6, .8), .5)
+        slow = n.ramp(gust(.50, 1.1), .30, .72)
+        quick = n.math("SUBTRACT", gust(1.7, .55), .5)
         lean = n.math("ADD", n.math("MULTIPLY", slow, sway),
-                      n.math("MULTIPLY", quick, sway * .8))
+                      n.math("MULTIPLY", quick, sway * .55))
         by = n.add("ShaderNodeCombineXYZ",
                    {"X": n.math("MULTIPLY", quick, sway * .6), "Y": lean})
         rr = n.add("FunctionNodeRotateRotation",
@@ -1131,7 +1131,7 @@ def main():
         render_frames(s, os.path.join(out, "previews"),
                       [("v2_" + n, f) for n, f in STILLS], a.width or 1280)
     elif a.render == "animatic":
-        fast_settings(s, a.samples or 10)
+        fast_settings(s, a.samples or 12)
         render_frames(s, os.path.join(out, "animatic_frames"),
                       [(f"f_{f:04d}", f) for f in range(1, FRAMES + 1, a.step)],
                       a.width or 640)
