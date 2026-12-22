@@ -82,6 +82,19 @@ the photograph.
 | Rim too square, right side too complete | Rim rounded; sloping loss on the right extended |
 | Image rather flat, dust invisible | Higher contrast; slightly larger dust motes |
 
+## Check of the finished 12-second preview
+
+`seikilos_v2_preview.mp4`: 288 frames, 24 fps, 640 x 360, H.264.
+
+- No black or duplicate frames, and no brightness jumps (largest frame-to-frame
+  jitter 0.28 on a 0-255 scale).
+- The camera stays at least 0.33 m from the stone and 0.11 m above the ground.
+- Distance shortens and the orbit turns in one direction throughout; the move
+  starts and ends almost at rest.
+- Large local differences in the last three seconds were examined: they follow
+  the edges of the letters as the camera closes in and are not flicker.
+- Clearance was measured against the stone and terrain, not against each grass blade.
+
 ## Remaining limitations
 
 - In the sunlit scene the stone is warmer and lighter than in the museum
