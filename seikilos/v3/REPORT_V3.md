@@ -36,6 +36,17 @@ if anything protected has changed.
 - Wild oats and herbs are a plausible Aegean pasture, not a botanical record.
 - All uncertainties listed in `../v2/REPORT_V2.md` still apply.
 
+## Animation checks
+
+`seikilos_v3_preview.mp4`: 640 x 360, 24 fps, 336 frames, 14.0 s, H.264.
+Rendered at 12 samples per pixel, so it shows movement and light, not final detail.
+
+- No missing, black or duplicate frames.
+- No brightness flicker: frame-to-frame jitter is at most 0.26 of 255 levels.
+- In the hold, the centre of the stone differs from frame 289 by at most 0.20
+  of 255 levels, while the grass keeps moving.
+- The camera stays at least 0.33 m from the stone and 0.11 m above the ground.
+
 ## Use
 
     python refine_v3.py --render stills      # three stills, 1920 x 1080
