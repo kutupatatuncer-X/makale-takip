@@ -25,11 +25,11 @@ def _sign(line, name, kind="letter", certainty="clear"):
 
 
 def _top(x, z, s=1.0):
-    _add([(x - 2.1 * s, z + 1.0 * s), (x, z - .3), (x + 2.1 * s, z + 1.0 * s)])
+    _add([(x - 2.3 * s, z + 1.0 * s), (x, z - .3), (x + 2.3 * s, z + 1.1 * s)], .62)
 
 
 def _foot(x, z, s=1.0):
-    _add([(x - 2.0 * s, z - .8 * s), (x, z + .3), (x + 2.0 * s, z - .8 * s)])
+    _add([(x - 2.2 * s, z - .9 * s), (x, z + .3), (x + 2.2 * s, z - .9 * s)], .62)
 
 
 def _bar(x0, x1, z0, z1=None, fork=(True, True), s=1.0):
@@ -37,9 +37,9 @@ def _bar(x0, x1, z0, z1=None, fork=(True, True), s=1.0):
     z1 = z0 if z1 is None else z1
     _add([(x0, z0), (x1, z1)])
     if fork[0]:
-        _add([(x0 - .9 * s, z0 + 2.2 * s), (x0 + .4, z0), (x0 - .7 * s, z0 - 1.6 * s)], .8)
+        _add([(x0 - 1.3 * s, z0 + 2.7 * s), (x0 + .4, z0), (x0 - .9 * s, z0 - 1.9 * s)], .55)
     if fork[1]:
-        _add([(x1 + .9 * s, z1 + 2.2 * s), (x1 - .4, z1), (x1 + .7 * s, z1 - 1.6 * s)], .8)
+        _add([(x1 + 1.3 * s, z1 + 2.7 * s), (x1 - .4, z1), (x1 + .9 * s, z1 - 1.9 * s)], .55)
 
 
 def _oval(x, z, rx, rz):

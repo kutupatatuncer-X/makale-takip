@@ -8,10 +8,11 @@ or with the official `bpy` module:
 
 --render none | stills | animatic | final      (final refuses to run without --approved)
 
-STATUS OF THE STELE GEOMETRY
-No reference images were available when this file was written. STELE below is a
-neutral, uninscribed placeholder, NOT a reconstruction. Replace the numbers
-with values measured from the references; nothing else needs to change.
+THE STELE (Nationalmuseet, Copenhagen, inv. 14897)
+Silhouette, moulding, breaks, veins and every carved stroke were measured on
+the reference photograph "Seikilos epitaph 04.jpg" (Artem.G, CC BY-SA 4.0).
+The strokes are listed in inscription.py. The sides and back are not visible in
+any reference; they carry plain stone, not invented text. See REPORT_V2.md.
 """
 import argparse
 import math
@@ -24,19 +25,26 @@ import numpy as np
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import inscription  # noqa: E402  traced strokes
 
 # ----------------------------------------------------------------- parameters
 STELE = {
-    "is_placeholder": True,
-    # Outer silhouette from top edge to ground: (height m, radius m).
-    # Add rows for any moulding that is visible in the references.
-    "profile": [(0.61, 0.135), (0.0, 0.150)],
-    "buried": 0.05,
-    "segments": 640,       # vertices around the circumference
-    "step": 0.0014,        # vertex spacing along the profile, m
+    # The photographs contain no scale. 0.61 m is an assumed overall height;
+    # everything else follows from the measured proportions.
+    "height": 0.61,
+    "photo_height": 575.0,           # same height in tracing units (mm)
+    # measured silhouette, tracing units: (height, radius)
+    "profile": [(0, 101.7), (150, 97.0), (300, 92.1), (440, 87.8), (480, 86.4),
+                (494, 86.3), (501, 86.8), (508, 88.4), (515, 91.2), (522, 93.0),
+                (527, 93.0), (531, 92.5), (536, 95.0), (542, 97.2), (549.5, 97.9),
+                (556, 97.1), (564, 94.6), (570, 90.5), (575, 84.0)],
+    "groove": (2.0, 0.95),           # letters: width, depth
+    "groove_notation": (1.35, 0.62),
+    "front_step_deg": 0.21, "back_step_deg": 1.2, "row_step": 0.36,
 }
 SUN_ELEVATION = math.radians(15)   # late afternoon
-SUN_AZIMUTH = math.radians(236)    # clockwise from +Y; rakes the front face
+SUN_AZIMUTH = math.radians(229)    # clockwise from +Y; rakes the front face
 HAZE_LENGTH = 9500.0               # e-folding distance of aerial haze, m
 HAZE_NEAR = (0.84, 0.72, 0.56)     # warm valley haze
 HAZE_FAR = (0.50, 0.62, 0.82)      # blue scattering on the far ranges
@@ -46,12 +54,12 @@ FPS, SECONDS = 24, 12
 FRAMES = FPS * SECONDS
 # second, orbit deg, distance from axis m, camera height m, aim height m, f-stop
 SHOT = [
-    (0.0, -27.0, 5.20, 0.24, 0.40, 2.8),    # establishing, slightly low
-    (4.0, -21.0, 2.45, 0.31, 0.34, 3.2),    # end of approach
-    (8.0,   6.0, 1.50, 0.42, 0.34, 5.0),    # orbit has revealed the front
-    (12.0, 10.0, 0.62, 0.36, 0.33, 9.0),    # close-up
+    (0.0, -20.0, 4.70, 0.20, 0.40, 2.8),    # establishing, slightly low
+    (4.0, -15.0, 2.05, 0.30, 0.325, 3.2),   # end of approach
+    (8.0,   3.0, 1.12, 0.38, 0.320, 5.0),   # orbit has revealed the text
+    (12.0,  5.0, 0.44, 0.315, 0.264, 11.0), # musical notation, lines 6 and 7
 ]
-FOCUS_RADIUS = 0.143               # front face, measured from the axis
+FOCUS_RADIUS = 0.099               # front face, measured from the axis
 WIND = 0.17                        # strongest grass sway, radians
 RUINS = [("arches", 57.0, 88.0, 9.0), ("columns", 19.0, 62.0, 5.0),
          ("columns", -13.0, 78.0, 5.0)]      # kind, x, y, height
@@ -207,51 +215,55 @@ HAZE_STRENGTH = 5.0
 
 
 def marble_material():
-    m, n = new_material("Weathered marble")
+    m, n = new_material("Seikilos marble")
     co = n.add("ShaderNodeTexCoord").outputs["Object"]
-    cavity, exposed, soil = n.attr("cavity"), n.attr("fresh"), n.attr("soil")
+    fresh, groove, soil = n.attr("fresh"), n.attr("groove"), n.attr("soil")
+    k = STELE["photo_height"] / STELE["height"]
 
-    body = n.mix(n.ramp(n.noise(co, 5, 8), .35, .68),
-                 (.55, .49, .40), (.34, .285, .21))
-    # faint grey veining, stretched and distorted
-    vein = n.noise(co, 9, 5, .5, 1.6)
-    vein = n.math("ABSOLUTE", n.math("SUBTRACT", vein, .5))
-    vein = n.math("SUBTRACT", 1.0, n.ramp(vein, 0, .035))
-    body = n.mix(n.math("MULTIPLY", vein, .38), body, (.33, .32, .31))
-    # iron-rich patina
-    patina = n.ramp(n.noise(co, 11, 9, .62), .48, .72)
-    body = n.mix(n.math("MULTIPLY", patina, .65), body, (.33, .205, .11))
-    # biological crust: patchy, dark, broken up at small scale
-    crust = n.math("MULTIPLY", n.ramp(n.noise(co, 7.5, 10, .68), .53, .66),
-                   n.ramp(n.noise(co, 75, 5, .7), .42, .60))
-    body = n.mix(n.math("MULTIPLY", crust, .80), body, (.125, .115, .095))
-    # rain-wash streaks: noise stretched along the vertical axis
-    st = n.add("ShaderNodeMapping", {"Vector": co, "Scale": (1, 1, .07)})
-    streak = n.ramp(n.noise(st.outputs[0], 34, 5, .6), .50, .70)
-    body = n.mix(n.math("MULTIPLY", streak, .40), body, (.19, .165, .13))
-    # grime in recesses, cleaner stone on breaks, soil splash at the foot
-    body = n.mix(n.math("MULTIPLY", cavity, .60), body, (.17, .13, .09))
-    body = n.mix(n.math("MULTIPLY", exposed, .50), body, (.58, .54, .47))
-    body = n.mix(n.math("MULTIPLY", soil, .88), body, (.23, .145, .08))
+    # procedural stone for everything the photograph does not show
+    body = n.mix(n.ramp(n.noise(co, 7, 8), .35, .68), (.445, .437, .422), (.35, .342, .33))
+    st = n.add("ShaderNodeMapping", {"Vector": co, "Scale": (1, 1, .10)}).outputs[0]
+    band = n.ramp(n.noise(st, 14, 5, .55, .8), .56, .70)
+    body = n.mix(n.math("MULTIPLY", band, .55), body, (.20, .19, .185))
 
-    grain = n.noise(co, 420, 3, .6)
-    pits = n.math("SUBTRACT", 1.0, n.ramp(n.noise(co, 160, 4, .6), .30, .44))
-    h = n.math("ADD", n.math("MULTIPLY", n.noise(co, 60, 8, .62), .9),
-               n.math("MULTIPLY", grain, .22))
-    h = n.math("SUBTRACT", h, n.math("MULTIPLY", pits, .55))
-    bump = n.add("ShaderNodeBump",
-                 {"Height": h, "Strength": .6, "Distance": .0020})
-    rough = n.math("ADD", .58, n.math("MULTIPLY", n.noise(co, 24), .35), True)
-    # calcite crystals: a small share of ~1 mm cells is smooth and glints
-    cell = n.add("ShaderNodeTexVoronoi", {"Vector": co, "Scale": 900})
-    glint = n.math("GREATER_THAN", n.add("ShaderNodeSeparateColor", {
-        "Color": cell.outputs["Color"]}).outputs[0], .93)
-    rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", glint, .35), True)
+    # measured colour of the visible face, projected round the shaft
+    xyz = n.add("ShaderNodeSeparateXYZ", {"Vector": co})
+    ang = n.math("ARCTAN2", xyz.outputs[0], n.math("MULTIPLY", xyz.outputs[1], -1.0))
+    u = n.math("ADD", n.math("DIVIDE", ang, math.radians(168)), .5)
+    v = n.math("DIVIDE", n.math("MULTIPLY", xyz.outputs[2], k), 610.0)
+    img = bpy.data.images.load(os.path.join(HERE, "marble_colour.png"))
+    img.pack()
+    tex = n.add("ShaderNodeTexImage", {
+        "Vector": n.add("ShaderNodeCombineXYZ", {"X": u, "Y": v}).outputs[0]},
+        extension="CLIP")
+    tex.image = img
+    body = n.mix(tex.outputs["Alpha"], body, tex.outputs["Color"])
+
+    # crystalline mottling at grain scale
+    mott = n.noise(co, 330, 4, .7)
+    body = n.mix(n.math("MULTIPLY", n.ramp(mott, .40, .68), .35), body, (.24, .23, .215))
+    stain = n.ramp(n.noise(co, 19, 8, .65), .50, .75)
+    body = n.mix(n.math("MULTIPLY", stain, .14), body, (.29, .22, .15))
+    body = n.mix(n.math("MULTIPLY", groove, .42), body, (.15, .12, .09))
+    body = n.mix(n.math("MULTIPLY", fresh, .55), body, (.55, .535, .51))
+    body = n.mix(n.math("MULTIPLY", soil, .55), body, (.20, .145, .095))
+
+    fine = n.noise(co, 900, 3, .6)
+    h = n.math("ADD", n.math("MULTIPLY", n.noise(co, 210, 6, .62), .5),
+               n.math("MULTIPLY", fine, .30))
+    sugar = n.add("ShaderNodeTexVoronoi", {"Vector": co, "Scale": 1300})
+    h = n.math("ADD", h, n.math("MULTIPLY", n.math(
+        "MULTIPLY", sugar.outputs["Distance"], fresh), 1.1))
+    bump = n.add("ShaderNodeBump", {"Height": h, "Strength": .40, "Distance": .0007})
+    rough = n.math("ADD", .46, n.math("MULTIPLY", n.noise(co, 24), .30), True)
+    tone = n.add("ShaderNodeSeparateColor", {"Color": sugar.outputs["Color"]})
+    glint = n.math("GREATER_THAN", tone.outputs[0], .92)
+    rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", glint, .10), True)
     b = n.add("ShaderNodeBsdfPrincipled", {
         "Base Color": body, "Roughness": rough, "IOR": 1.5,
         "Normal": bump.outputs[0],
-        "Subsurface Weight": .30, "Subsurface Radius": (1.0, .75, .55),
-        "Subsurface Scale": .005})
+        "Subsurface Weight": .22, "Subsurface Radius": (1.0, .80, .62),
+        "Subsurface Scale": .0022})
     finish(n, b)
     return m
 
@@ -313,58 +325,142 @@ def leaf_material(name, a, b, transmission):
 
 
 # -------------------------------------------------------------------- geometry
+def carve(theta, rows, radius_at):
+    """Rasterise the traced strokes to groove depth on the (row, angle) grid."""
+    depth = np.zeros((len(rows), len(theta)))
+    for s in inscription.STROKES:
+        w, d = STELE["groove"] if s["kind"] == "letter" else STELE["groove_notation"]
+        w *= s["w"]
+        if s["certainty"] == "uncertain":
+            d *= .6
+        for (a0, z0), (a1, z1) in zip(s["pts"][:-1], s["pts"][1:]):
+            mm = math.radians(1) * radius_at((z0 + z1) / 2)     # mm per degree
+            pad = w / 2 + .2
+            i0, i1 = np.searchsorted(rows, (min(z0, z1) - pad, max(z0, z1) + pad))
+            j0, j1 = np.searchsorted(theta, (min(a0, a1) - pad / mm, max(a0, a1) + pad / mm))
+            if i0 >= i1 or j0 >= j1:
+                continue
+            X, Z = np.meshgrid((theta[j0:j1] - a0) * mm, rows[i0:i1] - z0)
+            bx, bz = (a1 - a0) * mm, z1 - z0
+            t = np.clip((X * bx + Z * bz) / max(bx * bx + bz * bz, 1e-9), 0, 1)
+            dist = np.hypot(X - t * bx, Z - t * bz)
+            cut = d * np.clip(1 - dist / (w / 2), 0, 1) ** .85     # V section
+            np.maximum(depth[i0:i1, j0:j1], cut, out=depth[i0:i1, j0:j1])
+    return depth
+
+
+def polyline_distance(T, Z, pts, mm):
+    out = np.full(T.shape, 1e9)
+    for (a0, z0), (a1, z1) in zip(pts[:-1], pts[1:]):
+        X, Y, bx, bz = (T - a0) * mm, Z - z0, (a1 - a0) * mm, z1 - z0
+        t = np.clip((X * bx + Y * bz) / (bx * bx + bz * bz), 0, 1)
+        out = np.minimum(out, np.hypot(X - t * bx, Y - t * bz))
+    return out
+
+
 def build_stele(col):
-    prof = np.array(STELE["profile"], float)
-    top_z, top_r = prof[0]
-    path = np.vstack([[top_z, 0.0], prof, [[-STELE["buried"], prof[-1, 1]]]])
-    rows = []
-    for a, b in zip(path[:-1], path[1:]):
-        k = max(2, int(np.linalg.norm(b - a) / STELE["step"]))
-        rows.append(a + (b - a) * np.linspace(0, 1, k, endpoint=False)[:, None])
-    rows = np.vstack(rows + [path[-1:]])
-    rows[0, 1] = 1e-4
-    seg = STELE["segments"]
-    th = np.linspace(0, 2 * np.pi, seg, endpoint=False)
-    Z, TH = np.repeat(rows[:, 0], seg), np.tile(th, len(rows))
-    R = np.repeat(rows[:, 1], seg)
-    cap = np.repeat(np.arange(len(rows)) < int(top_r / STELE["step"]), seg)
+    """Lathe of the measured profile, then breaks, chips and incised strokes.
 
-    # generic edge wear: a chamfer whose width varies around the rim
-    rim = np.stack([np.cos(TH), np.sin(TH), np.zeros_like(TH)], 1)
-    chip = (.0035 + .050 * smoothstep(.10, .55, fbm(rim * 2.1 + 5.2, 5))
-            + .007 * smoothstep(0, .6, fbm(rim * 9 + 1.7, 3)))
-    e = np.where(cap, top_r - R, top_z - Z)
-    cut = np.clip(chip - e, 0, None) / 2
-    fresh = smoothstep(0, .004, cut) * smoothstep(.010, .020, chip)
-    R0, Z0 = R.copy(), Z.copy()
-    R = np.where(cap, R0 - 0 * cut, R0) - cut
-    Z = Z0 - cut
-    P = np.stack([R * np.cos(TH), R * np.sin(TH), Z], 1)
+    Works in tracing units (mm of the photograph) and degrees; 0 deg faces -Y.
+    """
+    k = STELE["height"] / STELE["photo_height"]          # units -> metres
+    pz, pr = np.array(STELE["profile"], float).T
+    top = pz[-1]
+    radius_at = lambda z: np.interp(z, pz, pr)
+    fs, bs = STELE["front_step_deg"], STELE["back_step_deg"]
+    theta = np.concatenate([np.arange(-78, 78, fs), np.arange(78, 282, bs)])
+    rows = np.append(np.arange(-3, top, STELE["row_step"]), top)
+    T, Z = np.meshgrid(theta, rows)
+    T = np.where(T > 180, T - 360, T)
+    R = radius_at(np.clip(Z, 0, top))
+    rad = np.radians(T)
 
-    N = np.stack([np.cos(TH), np.sin(TH), np.zeros_like(TH)], 1)
-    N[cap] = (0, 0, 1)
-    broken = cut > 0
-    N[broken] = N[broken] * 0 + np.stack(
-        [np.cos(TH), np.sin(TH), np.ones_like(TH)], 1)[broken] / math.sqrt(2)
+    def noise(freq, octaves=5, gain=.5, seed=0., ridged=False):
+        p = np.stack([R * np.sin(rad), -R * np.cos(rad), Z], -1).reshape(-1, 3)
+        return fbm(p * freq + seed, octaves, gain, ridged).reshape(T.shape)
 
-    low = fbm(P * 7 + 3.1, 4) * .0042
-    mid = fbm(P * 38, 5, .55) * .0019
-    cluster = smoothstep(-.05, .40, fbm(P * 8 + 40.0, 3))
-    pits = (smoothstep(.30, .70, fbm(P * 95 + 9.0, 3)) * .0016
-            + smoothstep(.34, .70, fbm(P * 40 + 3.0, 5, .6)) * .0040) * cluster
-    scars = smoothstep(.22, .50, fbm(P * 10 + 21.0, 6, .55)) * .0060
-    rough_break = fresh * fbm(P * 55 + 2, 5, .6) * .006
-    disp = low + mid - pits - scars + rough_break
-    P += N * disp[:, None]
+    n1, n2, n3 = noise(.022, 5, .5, 3.1), noise(.11, 5, .55, 9.0), noise(.42, 3, .6, 5.0)
+    # hand-finished shaft: nearly true, very slightly uneven
+    R = R + n1 * .75 + n2 * .16
+    # soft wear of the moulding
+    R = R - smoothstep(500, 540, Z) * (np.abs(n1) * 1.6 + np.clip(n2, 0, 1) * .9)
 
-    obj = make_object("Stele_PLACEHOLDER", P, ring_grid_faces(len(rows), seg),
-                      col, marble_material())
-    add_attribute(obj, "cavity",
-                  np.clip(pits / .0032 * .8 + scars / .0065 * .45, 0, 1))
-    add_attribute(obj, "fresh", np.clip(fresh - pits / .0032, 0, 1))
-    add_attribute(obj, "soil", np.clip(
-        1 - smoothstep(-.01, .13, P[:, 2] + .07 * fbm(P * 14, 5)), 0, 1))
-    obj["note"] = "Placeholder form without inscription; awaiting references"
+    # --- breaks of the crowning moulding -----------------------------------
+    edge = 1.7 * n1 / .5 + n2 * 3
+    Tb = T + 7 * n1 + 3.5 * n2
+    low = np.interp(Tb, [-26, -21, -17, -8, -3, 4, 11, 16, 20, 24],
+                    [585, 540, 509, 509, 503, 500, 501, 512, 524, 548]) + 2.2 * edge
+    front = smoothstep(-1.5, 3.5, Z - low) * (np.abs(T) < 36)
+    facet = noise(.045, 4, .5, 12.0, True)
+    bite = (86.0 - 6.0 * smoothstep(0, 45, Z - low) + 3.6 * facet + 1.3 * n2 + .7 * n3
+            + 5 * smoothstep(12, 24, np.abs(Tb + 1)))
+    R = np.where(front > 0, R * (1 - front) + np.minimum(R, bite) * front, R)
+    # right of the break the upper roll is sheared off along a sloping plane
+    side = (smoothstep(17, 24, T) * (1 - smoothstep(59, 66, T + 2 * edge))
+            * smoothstep(529, 537, Z + 3 * n1))
+    plane = 94.5 - .42 * np.clip(Z - 533, 0, None) + 2.2 * facet + .9 * n2 + .5 * n3
+    sheared = side * smoothstep(0, 1.2, R - plane)
+    R = R * (1 - side) + np.minimum(R, plane) * side
+
+    # --- smaller losses on the shaft ----------------------------------------
+    mm = math.radians(1) * 92
+    chip = np.zeros(T.shape)
+    for a, z, ra, rz, tilt, d in ((-.5, 364, 4.6, 7.5, -.45, 2.2), (4.2, 355, 3.6, 5.0, -.3, 1.5),
+                                  (11.8, 327, 5.6, 8.8, 0, 2.6), (18.2, 317, 5.0, 7.5, .2, 2.3),
+                                  (-15, 228, 3.0, 4.0, .4, .9)):
+        X, Y = (T - a) * mm, Z - z
+        q = np.hypot((X - tilt * Y) / (ra * mm), Y / rz) + .8 * n2 + .7 * n1
+        chip = np.maximum(chip, d * smoothstep(1.05, .55, q) * (1 + .55 * n3))
+    # shallow light scratches above line 1 and through line 10
+    arcs = [[(-22, 464), (-12, 470), (0, 474), (11, 477.5), (17, 476)],
+            [(-6, 471), (17, 474.5), (38, 473), (52, 475), (60, 476.5)]]
+    scratch = np.zeros(T.shape)
+    for a in arcs:
+        scratch = np.maximum(scratch, smoothstep(2.6, .4, polyline_distance(T, Z, a, 86 * math.radians(1)) - 1.6 * n3))
+    peck = smoothstep(1, .5, np.hypot((T + .5) / 4.5, (Z - 459) / 9) + .8 * n3) * smoothstep(.05, .3, n3)
+    scratch = np.maximum(scratch, peck)
+    line = smoothstep(.55, .1, polyline_distance(T, Z, [(-20.2, 117), (-20.6, 95), (-20.3, 70)], mm))
+    R = R - chip - .32 * scratch - .30 * line
+
+    # --- inscription ----------------------------------------------------------
+    depth = carve(theta, rows, radius_at)
+    wear = np.clip(.92 + .22 * n1 / .5, .62, 1.05)
+    depth *= wear * (1 - smoothstep(.35, 1.4, chip)) * (1 - front)
+    R = R - depth
+    # worn lower arris
+    foot = np.clip(3.2 + 5.5 * np.clip(noise(.05, 4, .5, 30.0), -.4, 1), .8, 9)
+    R = R - np.clip(foot - Z, 0, None) * .55
+
+    fresh = np.clip(np.maximum.reduce([front, .8 * sheared, smoothstep(.3, 1.2, chip), .75 * scratch]), 0, 1)
+    dip = np.interp(T, [-60, -25, 0, 14, 26, 42, 58, 66], [0, -3, -10, -9, -2, 1, -7, 0])
+    lift = smoothstep(540, top, Z)
+    Zw = Z + lift * (dip + 3 * n2)
+
+    seg = len(theta)
+    P = [np.stack([R * np.sin(rad), -R * np.cos(rad), Zw], -1).reshape(-1, 3)]
+    F, G = [fresh.ravel()], [(depth / STELE["groove"][1]).ravel()]
+    # top surface: uneven, with the rough central cavity seen in the photographs
+    t = np.linspace(0, 1, 170)[1:]
+    ring_r = R[-1][None] * (1 - t[:, None]) + 1e-3
+    X, Y = ring_r * np.sin(rad[-1]), -ring_r * np.cos(rad[-1])
+    q = np.stack([X, Y, np.zeros_like(X)], -1).reshape(-1, 3)
+    rough = (fbm(q * .035 + 4, 6, .55) * 4 + fbm(q * .3, 4, .6) * .8).reshape(X.shape)
+    hole = smoothstep(16, 9, np.hypot(X, Y) + 5 * fbm(q * .06 + 8, 3).reshape(X.shape))
+    # rim relief dies away within a few centimetres of the edge
+    fall = np.exp(-(t[:, None] * R[-1][None] / 16) ** 1.5)
+    zt = (top - 2) + (Zw[-1][None] - top + 2) * fall
+    zt = zt + rough * smoothstep(0, .08, t)[:, None] - 20 * hole
+    P.append(np.stack([X, Y, zt], -1).reshape(-1, 3))
+    F.append(np.full(X.size, .55)); G.append(np.zeros(X.size))
+    P = np.vstack(P) * k
+    obj = make_object("Seikilos stele", P,
+                      ring_grid_faces(len(rows) + len(t), seg)[:, ::-1], col, marble_material())
+    add_attribute(obj, "fresh", np.concatenate(F))
+    add_attribute(obj, "groove", np.concatenate(G))
+    add_attribute(obj, "soil", np.clip(1 - smoothstep(-.002, .016, P[:, 2]
+                  + .012 * fbm(P * 45, 4)), 0, 1))
+    obj["source"] = "Traced from Seikilos_epitaph_04.jpg (Artem.G, CC BY-SA 4.0)"
+    obj["assumed_height_m"] = STELE["height"]
     return obj
 
 
@@ -374,7 +470,7 @@ def terrain_height(xy):
     y = xy[:, 1]
     p = np.column_stack([xy, np.zeros(len(xy))])
     near = (fbm(p * 1.1 + .5, 5) * .035 * smoothstep(.15, 1.2, r)
-            + fbm(p * 9, 4) * .010)
+            + fbm(p * 9, 4) * .010 * smoothstep(.10, .45, r))
     mid = fbm(p * .035 + 4.4, 5) * 2.4 * smoothstep(8, 90, r)
     # smooth start of the slope, zero at the stele
     down = 8 * (np.logaddexp(0, (y - 9) / 8) - np.logaddexp(0, -9 / 8))
@@ -389,9 +485,9 @@ def terrain_height(xy):
 
 
 def build_terrain(col):
-    seg = 1000
-    r = np.concatenate([[.001], np.geomspace(.05, 600, 260, endpoint=False),
-                        np.geomspace(600, 24000, 400)])
+    seg = 840
+    r = np.concatenate([[.001], np.geomspace(.05, 600, 230, endpoint=False),
+                        np.geomspace(600, 24000, 330)])
     th = np.linspace(0, 2 * np.pi, seg, endpoint=False)
     R, TH = np.repeat(r, seg), np.tile(th, len(r))
     xy = np.stack([R * np.cos(TH), R * np.sin(TH)], 1)
@@ -575,7 +671,7 @@ def shrub_meshes(rng, mat):
     return out
 
 
-def olive_meshes(rng, bark, leaf, count=5):
+def olive_meshes(rng, bark, leaf, count=4):
     """Branching skeleton with gnarled tubes, leaves along the outer twigs."""
     out = []
     for k in range(count):
@@ -619,12 +715,12 @@ def olive_meshes(rng, bark, leaf, count=5):
              1.25, .19, 0)
         tw = np.array([t[0] for t in twigs])
         td = np.array([t[1] for t in twigs])
-        n = 60000
+        n = 36000
         i = rng.integers(len(tw), size=n)
         u = td[i] * .8 + rng.normal(0, .6, (n, 3))
         u /= np.linalg.norm(u, axis=1, keepdims=True)
         c = tw[i] + rng.normal(0, .17, (n, 3))
-        L = leaf_quads(c, u, rng.uniform(.034, .058, n), .25, rng)
+        L = leaf_quads(c, u, rng.uniform(.044, .074, n), .25, rng)
         nv, nf = len(V), len(F)
         faces = F + (np.arange(4 * n).reshape(-1, 4) + nv).tolist()
         o = make_object(f"olive_{k}", np.vstack([V, L]), faces, None, bark)
@@ -747,14 +843,17 @@ def build_scatter(col):
     scatter(rng, fresh, "Grass green", xy, size(len(xy), -.25), col, .01, WIND * .8, lib=flib)
     # lower growth fills the lens corridor, so it does not read as a path
     for k, (meshes, lb, nm) in enumerate(((dry, dlib, 'dry'), (fresh, flib, 'green'))):
-        xy = polar_points(rng, 5200, .24, 8, .62)
-        xy = patches(xy, 31 * k, -.10)
+        xy = polar_points(rng, 26000, .30, 8, .52)
+        xy = patches(xy, 31 * k, -.30)
         xy = xy[~clear_of_camera(xy, .45)]
-        scatter(rng, meshes, f'Grass low {nm}', xy, rng.uniform(.28, .62, len(xy)), col,
+        scatter(rng, meshes, f'Grass low {nm}', xy, rng.uniform(.28, .62, len(xy))
+                * (.5 + .5 * smoothstep(.3, .8, np.linalg.norm(xy, axis=1))), col,
                 .01, WIND * .7, lib=lb)
     # short turf everywhere, too low to hide the stele
-    xy = polar_points(rng, 3200, .19, 6.5, .75)
-    scatter(rng, fresh, "Turf", xy, rng.uniform(.15, .34, len(xy)), col, .01,
+    xy = polar_points(rng, 15000, .125, 7.5, .62)
+    near = np.linalg.norm(xy, axis=1)
+    scatter(rng, fresh, "Turf", xy, rng.uniform(.15, .36, len(xy))
+            * (.45 + .55 * smoothstep(.15, .5, near)), col, .01,
             WIND * .5, lib=flib)
 
     shrubs = shrub_meshes(rng, leaf_material("Maquis", (.065, .095, .03),
