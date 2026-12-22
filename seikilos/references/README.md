@@ -11,4 +11,5 @@ The photographs were supplied by the project owner and are not stored here.
 | [Seikilos1](https://commons.wikimedia.org/wiki/File:Seikilos1.tif) | Nationalmuseets fotograf, Nationalmuseet | CC BY-SA 3.0 |
 
 `v2/marble_colour.png` is an adaptation of "Seikilos epitaph 04" (unwrapped,
-with lighting and lettering removed) and is therefore offered under CC BY-SA 4.0.
+with lighting and lettering removed). `v2/previews/comparison_photo_and_model.jpg`
+reproduces the photograph beside a render. Both are offered under CC BY-SA 4.0.

@@ -38,7 +38,7 @@ STELE = {
     "profile": [(0, 101.7), (150, 97.0), (300, 92.1), (440, 87.8), (480, 86.4),
                 (494, 86.3), (501, 86.8), (508, 88.4), (515, 91.2), (522, 93.0),
                 (527, 93.0), (531, 92.5), (536, 95.0), (542, 97.2), (549.5, 97.9),
-                (556, 97.1), (564, 94.6), (570, 90.5), (575, 84.0)],
+                (556, 96.6), (562, 93.4), (567, 88.8), (571, 82.5), (575, 73.0)],
     "groove": (2.0, 0.95),           # letters: width, depth
     "groove_notation": (1.35, 0.62),
     "front_step_deg": 0.21, "back_step_deg": 1.2, "row_step": 0.36,
@@ -48,7 +48,7 @@ SUN_AZIMUTH = math.radians(229)    # clockwise from +Y; rakes the front face
 HAZE_LENGTH = 9500.0               # e-folding distance of aerial haze, m
 HAZE_NEAR = (0.84, 0.72, 0.56)     # warm valley haze
 HAZE_FAR = (0.50, 0.62, 0.82)      # blue scattering on the far ranges
-EXPOSURE = -3.75
+EXPOSURE = -3.65
 
 FPS, SECONDS = 24, 12
 FRAMES = FPS * SECONDS
@@ -221,7 +221,7 @@ def marble_material():
     k = STELE["photo_height"] / STELE["height"]
 
     # procedural stone for everything the photograph does not show
-    body = n.mix(n.ramp(n.noise(co, 7, 8), .35, .68), (.445, .437, .422), (.35, .342, .33))
+    body = n.mix(n.ramp(n.noise(co, 7, 8), .35, .68), (.335, .328, .318), (.26, .254, .246))
     st = n.add("ShaderNodeMapping", {"Vector": co, "Scale": (1, 1, .10)}).outputs[0]
     band = n.ramp(n.noise(st, 14, 5, .55, .8), .56, .70)
     body = n.mix(n.math("MULTIPLY", band, .55), body, (.20, .19, .185))
@@ -237,15 +237,20 @@ def marble_material():
         "Vector": n.add("ShaderNodeCombineXYZ", {"X": u, "Y": v}).outputs[0]},
         extension="CLIP")
     tex.image = img
-    body = n.mix(tex.outputs["Alpha"], body, tex.outputs["Color"])
+    # irregular transition, so the edge of the photographed area never shows
+    ragged = n.math("ADD", tex.outputs["Alpha"], n.math("MULTIPLY", n.math(
+        "SUBTRACT", n.noise(co, 26, 6, .6), .5), 1.1))
+    known = n.math("MULTIPLY", n.ramp(ragged, .15, .85),
+                   n.ramp(tex.outputs["Alpha"], .0, .25))
+    body = n.mix(known, body, tex.outputs["Color"])
 
     # crystalline mottling at grain scale
     mott = n.noise(co, 330, 4, .7)
-    body = n.mix(n.math("MULTIPLY", n.ramp(mott, .40, .68), .35), body, (.24, .23, .215))
+    body = n.mix(n.math("MULTIPLY", n.ramp(mott, .40, .68), .35), body, (.20, .194, .185))
     stain = n.ramp(n.noise(co, 19, 8, .65), .50, .75)
-    body = n.mix(n.math("MULTIPLY", stain, .14), body, (.29, .22, .15))
+    body = n.mix(n.math("MULTIPLY", stain, .09), body, (.29, .22, .15))
     body = n.mix(n.math("MULTIPLY", groove, .42), body, (.15, .12, .09))
-    body = n.mix(n.math("MULTIPLY", fresh, .55), body, (.55, .535, .51))
+    body = n.mix(n.math("MULTIPLY", fresh, .55), body, (.50, .49, .475))
     body = n.mix(n.math("MULTIPLY", soil, .55), body, (.20, .145, .095))
 
     fine = n.noise(co, 900, 3, .6)
@@ -253,7 +258,7 @@ def marble_material():
                n.math("MULTIPLY", fine, .30))
     sugar = n.add("ShaderNodeTexVoronoi", {"Vector": co, "Scale": 1300})
     h = n.math("ADD", h, n.math("MULTIPLY", n.math(
-        "MULTIPLY", sugar.outputs["Distance"], fresh), 1.1))
+        "MULTIPLY", sugar.outputs["Distance"], fresh), .6))
     bump = n.add("ShaderNodeBump", {"Height": h, "Strength": .40, "Distance": .0007})
     rough = n.math("ADD", .46, n.math("MULTIPLY", n.noise(co, 24), .30), True)
     tone = n.add("ShaderNodeSeparateColor", {"Color": sugar.outputs["Color"]})
@@ -392,13 +397,14 @@ def build_stele(col):
                     [585, 540, 509, 509, 503, 500, 501, 512, 524, 548]) + 2.2 * edge
     front = smoothstep(-1.5, 3.5, Z - low) * (np.abs(T) < 36)
     facet = noise(.045, 4, .5, 12.0, True)
-    bite = (86.0 - 6.0 * smoothstep(0, 45, Z - low) + 3.6 * facet + 1.3 * n2 + .7 * n3
+    bite = (86.0 - 6.0 * smoothstep(0, 45, Z - low) + 3.8 * facet + .9 * n2 + .45 * n3
             + 5 * smoothstep(12, 24, np.abs(Tb + 1)))
     R = np.where(front > 0, R * (1 - front) + np.minimum(R, bite) * front, R)
     # right of the break the upper roll is sheared off along a sloping plane
     side = (smoothstep(17, 24, T) * (1 - smoothstep(59, 66, T + 2 * edge))
-            * smoothstep(529, 537, Z + 3 * n1))
-    plane = 94.5 - .42 * np.clip(Z - 533, 0, None) + 2.2 * facet + .9 * n2 + .5 * n3
+            * smoothstep(514, 524, Z + 3 * n1))
+    plane = (np.interp(Z, [508, 520, 533, 545, 575], [89.2, 91.4, 92.4, 88.5, 74.0])
+             + (2.4 * facet + .9 * n2 + .4 * n3) * smoothstep(528, 540, Z) + .8 * n1)
     sheared = side * smoothstep(0, 1.2, R - plane)
     R = R * (1 - side) + np.minimum(R, plane) * side
 
@@ -910,7 +916,7 @@ def build_motes(col):
     at.new("vel", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", (
         np.array([.10, .02, .008]) + rng.normal(0, .018, (k, 3))).ravel())
     at.new("scl", "FLOAT", "POINT").data.foreach_set(
-        "value", np.clip(rng.lognormal(-7.75, .35, k), .0002, .0009))
+        "value", np.clip(rng.lognormal(-7.15, .35, k), .0003, .0014))
     lib = library("Motes", [take_mesh(src)])
     g = bpy.data.node_groups.new("Dust drift", "GeometryNodeTree")
     g.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
@@ -1055,7 +1061,7 @@ def build():
     s.render.resolution_x, s.render.resolution_y = 3840, 2160
     s.render.resolution_percentage = 100
     s.view_settings.view_transform = "AgX"
-    s.view_settings.look = "AgX - Medium High Contrast"
+    s.view_settings.look = "AgX - High Contrast"
     s.view_settings.exposure = EXPOSURE
     c = s.cycles
     c.samples, c.use_adaptive_sampling, c.adaptive_threshold = 256, True, .015
