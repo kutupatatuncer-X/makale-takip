@@ -7,6 +7,7 @@ Onaylanan sürüm 3 sahnesini 3840 x 2160, 24 kare/sn, 336 kare (14 sn) olarak
 
 - Blender 5.3 veya daha yenisi (blender.org, ücretsiz)
 - Desteklenen bir ekran kartı ve güncel sürücüsü: NVIDIA, AMD, Intel Arc ya da Apple Silicon
+  (işlemcide 4K kare en çok 6,7 GB bellek kullandı; 8 GB ve üzeri kart belleği önerilir)
 - Yaklaşık 20 GB boş disk alanı
 - Şu klasör düzeni:
 
@@ -30,6 +31,9 @@ Onaylanan sürüm 3 sahnesini 3840 x 2160, 24 kare/sn, 336 kare (14 sn) olarak
     blender -b -P render_4k.py -- video
 
 macOS'ta `blender` yerine `/Applications/Blender.app/Contents/MacOS/Blender` yazın.
+
+Hareket bulanıklığı, onaylanan önizlemedeki gibi kapalıdır; `--motion-blur` ile
+açılabilir. Denenen üç karede fark çok azdı.
 
 ## Sorun çıkarsa
 
