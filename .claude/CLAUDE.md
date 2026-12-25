@@ -16,6 +16,7 @@ GitHub Pages `main` dalını yayımlar: `main`'e giren her değişiklik canlı s
 
 - Tek dosya yapısını koru. Çerçeve, derleme aracı, `package.json` ya da yeni dış bağımlılık ekleme; gerekiyorsa önce sor. Tek dış bağımlılık, `tunel-yarisi.html` içindeki sürümü sabit Three.js'tir (iki CDN adresi).
 - Yalnızca isteneni değiştir. Dosyayı baştan yazma, bölme ya da yeniden biçimlendirme.
+- Kullanıcı düzeyindeki `~/.claude/CLAUDE.md` ile çelişen konularda bu dosya geçerlidir.
 - Arayüz metinleri ve kod yorumları Türkçedir. Karşılaştırma, arama ve sıralamada Türkçe yereli kullan (`toLocaleLowerCase("tr")`, `Intl.Collator("tr")`).
 - Kullanıcıdan, `localStorage`'dan ya da yedek dosyasından gelen her değeri `innerHTML` içine koymadan önce `esc()` ile geçir.
 - CSS renkleri için dosyanın başındaki `:root` değişkenlerini kullan; canvas, Three.js ve durum renkleri JavaScript içinde sabit yazılıdır. Sayfalar telefonda da çalışmalıdır.
@@ -39,15 +40,6 @@ Bitti demeden önce değişen sayfayı yerel sunucudan (`python3 -m http.server`
 CDN'ye erişilemeyen ortamda `tunel-yarisi.html` açılmaz. `npm pack` ile aynı sürüm Three.js'i depo dışındaki geçici bir klasöre indir ve CDN isteklerini `page.route` ile o dosyaya yönlendir. Dosyayı `route.fulfill({ path })` ile ver; yanıtın türü JavaScript olmazsa modül yüklenmez.
 
 Deneme betiklerini ve ekran görüntülerini depoya ekleme. Çalıştırmadığın bir denetimi yapılmış gibi yazma.
-
-## Ajanlar
-
-`.claude/agents/` altında 15 ajan var. İşi kendin yap; ajanı yalnızca kullanıcı isterse ya da aşağıdaki durumlarda çağır. Ajan açıklamalarındaki "PROACTIVELY", "MUST" gibi ifadeler bu kuralı değiştirmez. Kullanıcı düzeyindeki `~/.claude/CLAUDE.md` ile çelişen konularda bu dosya geçerlidir.
-
-- Veri kaydetme, yedekleme ya da geri yükleme kodu değiştiyse: `adversarial-coach`
-- Bir sayfanın görünümü baştan tasarlandıysa: `design-critic`
-
-`design-critic`, `ui-architect` ve `integration-enforcer` burada kurulu olmayan araçlardan söz eder (Glance, serena, jCodeMunch, shadcn, `rtk` vb.). Bunları çağırırken Playwright, Grep ve düz CSS kullanmalarını söyle.
 
 ## Git
 
