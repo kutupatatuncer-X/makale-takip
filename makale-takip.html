@@ -406,8 +406,8 @@
           <h3>${esc(p.title)}</h3>
           ${p.journal ? `<div class="meta">📚 ${esc(p.journal)}</div>` : ""}
           ${p.authors ? `<div class="meta">👥 ${esc(splitAuthors(p.authors).join(", "))}</div>` : ""}
-          ${p.submitted ? `<div class="meta">📤 Gönderim: ${fmtDate(p.submitted)}</div>` : ""}
-          ${p.deadline ? `<div class="meta">📅 Son tarih: ${fmtDate(p.deadline)}</div>` : ""}
+          ${p.submitted ? `<div class="meta">📤 Gönderim: ${esc(fmtDate(p.submitted))}</div>` : ""}
+          ${p.deadline ? `<div class="meta">📅 Son tarih: ${esc(fmtDate(p.deadline))}</div>` : ""}
           ${p.note ? `<div class="note">${esc(p.note)}</div>` : ""}
         `;
         card.title = "Düzenlemek için tıklayın, durumu değiştirmek için sürükleyin";
