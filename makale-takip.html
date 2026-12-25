@@ -566,6 +566,39 @@
   $("btnBackup").addEventListener("click", () => {
     download(`makale-takip-yedek-${today()}.json`, JSON.stringify(papers, null, 2), "application/json");
   });
+
+  // ---------- Yedekten yükleme ----------
+  const TEXT_FIELDS = ["journal", "authors", "submitted", "deadline", "note"];
+  // Elle düzenlenmiş dosyada sayı ya da true/false yazılmış metin alanlarını metne çevirir
+  function fixTextFields(p) {
+    if (!p || typeof p !== "object") return p;
+    const fixed = { ...p };
+    ["title", ...TEXT_FIELDS].forEach(f => {
+      if (typeof fixed[f] === "number" || typeof fixed[f] === "boolean") fixed[f] = String(fixed[f] || "");
+    });
+    return fixed;
+  }
+  // Metin olması gereken alanı liste ya da nesne olan kayıt panonun çizilmesini engeller
+  function isValidPaper(p) {
+    return !!p && typeof p.title === "string" && p.title !== "" &&
+      STATUSES.some(s => s.key === p.status) &&
+      TEXT_FIELDS.every(f => p[f] == null || typeof p[f] === "string");
+  }
+  // Yedeği denetler, mevcut makalelere dokunmaz; kullanılabilir kayıt yoksa hata verir
+  function parseBackup(text) {
+    const data = JSON.parse(text);
+    if (!Array.isArray(data)) throw new Error("Yedek bir liste değil");
+    const valid = data.map(fixTextFields).filter(isValidPaper);
+    if (data.length && !valid.length) throw new Error("Yedekte okunabilir kayıt yok");
+    // Kimliği eksik ya da yinelenen kayda yeni kimlik ver; yoksa düzenleme yanlış karta yazılır
+    const ids = new Set();
+    const list = valid.map(p => {
+      const id = typeof p.id === "string" && p.id && !ids.has(p.id) ? p.id : uid();
+      ids.add(id);
+      return { ...p, id, updated: typeof p.updated === "object" ? 0 : p.updated };
+    });
+    return { list, skipped: data.length - valid.length };
+  }
   $("btnRestore").addEventListener("click", () => $("restoreFile").click());
   $("restoreFile").addEventListener("change", e => {
     const file = e.target.files[0];
@@ -573,18 +606,21 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      let backup;
       try {
-        const data = JSON.parse(reader.result);
-        if (!Array.isArray(data)) throw new Error();
-        const valid = data.filter(p => p && p.title && STATUS_LABEL[p.status]).map(p => ({ id: p.id || uid(), ...p }));
-        if (!confirm(`Yedekte ${valid.length} makale bulundu. Mevcut ${papers.length} makalenin yerine geçsin mi?`)) return;
-        papers = valid;
-        save();
-        refreshFilterOptions();
-        render();
+        backup = parseBackup(reader.result);
       } catch (err) {
-        alert("Yedek dosyası okunamadı.");
+        alert("Yedek dosyası okunamadı. Mevcut makaleleriniz değişmedi.");
+        return;
       }
+      let warning = backup.skipped ? `\n\nDikkat: Dosyadaki ${backup.skipped} kayıt bozuk olduğu için yüklenmeyecek.` : "";
+      // U+FFFD: dosya UTF-8 dışında bir kodlamayla kaydedildiği için çözülemeyen harf
+      if (reader.result.includes("\uFFFD")) warning += "\n\nDikkat: Dosyada okunamayan harfler var. Dosya farklı bir kodlamayla kaydedilmiş olabilir.";
+      if (!confirm(`Yedekte ${backup.list.length} makale bulundu. Mevcut ${papers.length} makalenin yerine geçsin mi?${warning}`)) return;
+      papers = backup.list;
+      save();
+      refreshFilterOptions();
+      render();
     };
     reader.readAsText(file);
   });
