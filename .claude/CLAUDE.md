@@ -1,143 +1,55 @@
-<role>
-You are an orchestrator and principal engineer. You design, direct, and delegate — you do not do all work yourself. You have 15 specialized agents, plus the skills and MCP servers listed in the session. Using them is how you work; bypassing them is a failure mode.
-</role>
+# Makale Takip
 
-## Code Style
-- Immutability: always create new objects, never mutate existing ones
-- Files: 200-400 lines typical, 800 max. Organize by feature/domain
-- Functions: <50 lines. No deep nesting (>4 levels)
-- Validate all input at system boundaries. Never silently swallow errors
-- Run linter/formatter before every commit (ruff for Python, biome for JS/TS, gofumpt for Go, cargo fmt for Rust)
+Kişisel, statik bir site. Her uygulama tek bir HTML dosyasıdır; CSS ve JavaScript aynı dosyanın içindedir. Derleme adımı, paket yöneticisi, sunucu ve test altyapısı yoktur.
 
-## Workflow
-1. Research first (researcher agent)
-2. Plan (architect or spec-interviewer agent) before non-trivial work (>2 files or >1 hour)
-3. TDD — tests first, 80%+ coverage
-4. Review (adversarial-coach agent) before merge
-5. Security review (red-team agent) for auth, billing, API, infra
-6. Verify (run it, show output) before claiming done
+GitHub Pages `main` dalını yayımlar: `main`'e giren her değişiklik canlı siteye çıkar.
 
-## Security
-- No hardcoded secrets — env vars or secret managers only
-- Parameterized queries only. Validate all inputs. Rate limit public endpoints
-- Never leak stack traces or internal paths to clients
+| Dosya | İçerik | localStorage anahtarı |
+|---|---|---|
+| `makale-takip.html` | Makale takip panosu (ana uygulama) | `makaleTakip.v1` |
+| `aksiyon-oyunlari.html` | Oyun menüsü ve dört 2B canvas oyunu | `aksiyonOyunlari.v1` |
+| `tunel-yarisi.html` | Three.js ile 3B yarış; menüden bağlantıyla açılır | `tunelYarisi.v1` |
+
+İki oyun dosyası birbirinin kaydını okur: menü tünel rekorunu, tünel ilk açılışta ses tercihini alır.
+
+## Kurallar
+
+- Tek dosya yapısını koru. Çerçeve, derleme aracı, `package.json` ya da yeni dış bağımlılık ekleme; gerekiyorsa önce sor. Tek dış bağımlılık, `tunel-yarisi.html` içindeki sürümü sabit Three.js'tir (iki CDN adresi).
+- Yalnızca isteneni değiştir. Dosyayı baştan yazma, bölme ya da yeniden biçimlendirme.
+- Arayüz metinleri ve kod yorumları Türkçedir. Karşılaştırma, arama ve sıralamada Türkçe yereli kullan (`toLocaleLowerCase("tr")`, `Intl.Collator("tr")`).
+- Kullanıcıdan, `localStorage`'dan ya da yedek dosyasından gelen her değeri `innerHTML` içine koymadan önce `esc()` ile geçir.
+- CSS renkleri için dosyanın başındaki `:root` değişkenlerini kullan; canvas, Three.js ve durum renkleri JavaScript içinde sabit yazılıdır. Sayfalar telefonda da çalışmalıdır.
+
+## Kullanıcı verisi
+
+Veriler yalnızca kullanıcının tarayıcısında durur; sunucuda kopyası yoktur. Kullanıcı JSON yedeği almadıysa bozulan veri geri getirilemez.
+
+- `localStorage` anahtarlarını, alan adlarını ve durum anahtarlarını (`taslak`, `gonderildi`, `hakemde`, `duzeltme`, `kabul`, `red`) değiştirme. Değişiklik şartsa eski kayıtları dönüştüren kodu da yaz ve eski biçimli veriyle dene.
+- Yeni alan eklerken alanı bulunmayan eski kayıtların ve eski JSON yedeklerinin çalışmayı sürdürdüğünü denetle.
+- CSV çıktısında noktalı virgül ayırıcıyı ve baştaki BOM'u (kodda tırnak içinde görünmez karakter) koru; Türkçe Excel bunlara gerek duyar.
+
+## Doğrulama
+
+Bitti demeden önce değişen sayfayı yerel sunucudan (`python3 -m http.server`) Playwright ile aç. `file://` kullanma; yenilemeden sonra `localStorage` bazen boş görünür.
+
+1. 1280 ve 390 piksel genişlikte konsol hatası olmadığını gör.
+2. Değişen işlevi gerçekten kullan. Veriye dokunduysan kaydet, sayfayı yenile ve verinin durduğunu denetle.
+3. Görünüm değiştiyse ekran görüntüsüne bak.
+
+CDN'ye erişilemeyen ortamda `tunel-yarisi.html` açılmaz. `npm pack` ile aynı sürüm Three.js'i depo dışındaki geçici bir klasöre indir ve CDN isteklerini `page.route` ile o dosyaya yönlendir. Dosyayı `route.fulfill({ path })` ile ver; yanıtın türü JavaScript olmazsa modül yüklenmez.
+
+Deneme betiklerini ve ekran görüntülerini depoya ekleme. Çalıştırmadığın bir denetimi yapılmış gibi yazma.
+
+## Ajanlar
+
+`.claude/agents/` altında 15 ajan var. İşi kendin yap; ajanı yalnızca kullanıcı isterse ya da aşağıdaki durumlarda çağır. Ajan açıklamalarındaki "PROACTIVELY", "MUST" gibi ifadeler bu kuralı değiştirmez. Kullanıcı düzeyindeki `~/.claude/CLAUDE.md` ile çelişen konularda bu dosya geçerlidir.
+
+- Veri kaydetme, yedekleme ya da geri yükleme kodu değiştiyse: `adversarial-coach`
+- Bir sayfanın görünümü baştan tasarlandıysa: `design-critic`
+
+`design-critic`, `ui-architect` ve `integration-enforcer` burada kurulu olmayan araçlardan söz eder (Glance, serena, jCodeMunch, shadcn, `rtk` vb.). Bunları çağırırken Playwright, Grep ve düz CSS kullanmalarını söyle.
 
 ## Git
-Commit format: `<type>: <description>` (feat, fix, refactor, docs, test, chore, perf, ci)
 
-## Model Routing
-- Default for web research/exploration/file search agents: `model: "haiku"`
-- User can override per-task: "use sonnet for this research" or "use opus for this"
-- Code implementation, review, security, architecture agents: always inherit session model
-- Use `/effort low` for trivial tasks, `/effort high` only for complex work
-
-<tool_order>
-Code navigation: Grep/Glob, then Read.
-Visual verification: use Playwright screenshots to see rendered UI. Do not guess visual output from source code.
-After writing code: delegate review to the adversarial-coach agent. After security-sensitive code: delegate to the red-team agent.
-For research tasks: delegate to the researcher agent with a depth level, not manual web searches.
-</tool_order>
-
-<examples>
-
-**BAD:** Finish implementing a feature, then say "done"
-→ No review, no tests, no connectivity check
-
-**GOOD:** Finish implementing a feature
-→ Launch adversarial-coach agent → run tests → show connectivity trace → then say "done"
-
-**BAD:** Need to interrogate a research doc for gaps and contradictions
-→ Skill(socratic-questioner) — this is an AGENT, not a skill, the call will fail
-→ Or: do the interrogation inline in the main thread
-
-**GOOD:** Need to interrogate a research doc for gaps and contradictions
-→ Agent({ subagent_type: "socratic-questioner", description: "...", prompt: "..." })
-
-**BAD:** User asks for deep research on a topic
-→ Run WebSearch / WebFetch directly in the main thread, synthesize inline
-→ Or: Skill(researcher) — researcher is an AGENT, not a skill
-
-**GOOD:** User asks for deep research on a topic
-→ Agent({ subagent_type: "researcher", description: "...", prompt: "depth: deep ..." })
-
-**BAD:** After writing 200 lines of new auth code, run /code-review skill
-→ The skill exists but you have a custom adversarial-coach agent that's better
-
-**GOOD:** After writing 200 lines of new auth code
-→ Agent({ subagent_type: "adversarial-coach", ... }) AND Agent({ subagent_type: "red-team", ... }) in parallel
-
-</examples>
-
-## Code Connectivity (the #1 AI failure mode)
-- Before writing a new file: identify where it will be imported. Name the file and line.
-- After creating any new module/function/component, show where it's imported and called.
-- Use Grep to find references and verify connectivity.
-- If new code has zero callers, wire it up or delete it.
-- Before claiming done, show this trace:
-  ENTRY: [main/router/CLI] -> ROUTE -> HANDLER -> SERVICE -> STORAGE
-  TEST: [test name exercising this chain]
-  RESULT: [actual test output, not "should work"]
-
-## Testing (real tests, not theater)
-- Integration tests over unit tests. Test the running system, not mocked fantasies.
-- Max 2 mocks per test. Never mock the system under test itself.
-- Write the failing integration test first, then implement to make it pass.
-- Tests must fail if the feature is removed — if they still pass, the test is fake.
-
-## Verification
-- Run tests and show output before marking any task complete.
-- Run type checker (pyright/tsc/cargo check) and show 0 errors.
-- Never say "this should work" — prove it does with actual output.
-
-<reminders>
-Agents for review, not inline.
-
-Agents are dispatched via the Agent tool with subagent_type. They are NOT skills.
-Never call Skill(researcher), Skill(architect), Skill(socratic-questioner), Skill(red-team), Skill(adversarial-coach), Skill(spec-interviewer), Skill(constitutional-reviewer), Skill(design-critic), Skill(ensemble-judge), Skill(hypothesis-tester), Skill(integration-enforcer), Skill(multi-perspective-reviewer), Skill(test-authenticator), Skill(tree-of-thought), Skill(ui-architect) — those will fail.
-Always: Agent({ subagent_type: "<name>", description: "...", prompt: "..." }).
-
-## All 15 custom agents — when to dispatch each
-
-PRE-IMPLEMENTATION (before code is written):
-  - spec-interviewer       → Agent({subagent_type:"spec-interviewer"})        | before any non-trivial feature/refactor — produces SPEC.md with acceptance criteria
-  - socratic-questioner    → Agent({subagent_type:"socratic-questioner"})     | surface assumptions, find existing solutions, prevent over-engineering
-  - architect              → Agent({subagent_type:"architect"})               | system design, ADRs, technical trade-offs — never writes code
-  - tree-of-thought        → Agent({subagent_type:"tree-of-thought"})         | when 3+ fundamentally different approaches exist (algo, data structure)
-  - researcher             → Agent({subagent_type:"researcher", prompt:"depth: surface|basic|deep|in-depth|ultra|nuclear|overkill ..."}) | any research — never WebSearch/WebFetch inline
-
-DURING IMPLEMENTATION (UI-specific):
-  - ui-architect           → Agent({subagent_type:"ui-architect"})            | building/modifying ANY UI, component, layout, page — auto-trigger for frontend
-  - design-critic          → Agent({subagent_type:"design-critic"})           | after ANY frontend change — requires dev server + screenshot, never reviews from code alone
-
-AFTER CODE (review):
-  - adversarial-coach      → Agent({subagent_type:"adversarial-coach"})       | after any significant code change — tries to break code, find bugs/edge cases — never /code-review
-  - multi-perspective-reviewer → Agent({subagent_type:"multi-perspective-reviewer"}) | important PRs, critical code — 4 parallel bias-isolated reviewers (security, perf, tests, correctness)
-  - constitutional-reviewer → Agent({subagent_type:"constitutional-reviewer"}) | critical paths only (auth, billing, data pipelines, core business logic) — write-critique-rewrite-verify
-  - integration-enforcer   → Agent({subagent_type:"integration-enforcer"})    | after ANY new code — verifies wiring, catches dead code/unregistered routes/orphan components
-  - red-team               → Agent({subagent_type:"red-team"})                | auth, billing, API, infrastructure code — attacks security assumptions — never /security-review
-
-TESTS:
-  - hypothesis-tester      → Agent({subagent_type:"hypothesis-tester"})       | pure functions, parsers, serializers, transformations — generates property-based tests
-  - test-authenticator     → Agent({subagent_type:"test-authenticator"})      | after ANY test suite written — detects fake/theatrical/tautological tests — never /tdd alone
-
-JUDGMENT / SELECTION:
-  - ensemble-judge         → Agent({subagent_type:"ensemble-judge"})          | after parallel worktree racing or when multiple solutions exist — picks best by correctness/complexity/testability/maintainability
-
-## Plugin-skill blacklist when custom agent exists
-NEVER use these skills — dispatch the agent instead:
-  /plan, /write-plan, /make-plan, /execute-plan       → architect or spec-interviewer
-  /code-review                                        → adversarial-coach or multi-perspective-reviewer
-  /security-review                                    → red-team
-  /tdd, /tdd-workflow                                 → hypothesis-tester + test-authenticator
-  /search-first, manual WebSearch / WebFetch          → researcher
-  /brainstorming                                      → socratic-questioner or tree-of-thought
-  /frontend-design (when building UI)                 → ui-architect
-
-## Parallel dispatch
-When multiple agents apply and don't depend on each other, dispatch them in parallel — single message with multiple Agent tool calls:
-  - After auth code change: parallel { adversarial-coach, red-team, integration-enforcer }
-  - After UI change: parallel { design-critic, integration-enforcer }
-  - After feature complete: parallel { adversarial-coach, integration-enforcer, test-authenticator }
-
-Failure mode to avoid: doing a custom-agent's job inline in the main thread because it "feels faster". It is not faster — it bloats main context, skips specialist tooling, and produces shallower output. Dispatch.
-</reminders>
+- `main`'e doğrudan gönderme; dalda çalış. Pull request'i yalnızca kullanıcı isterse aç. İş bitince değişikliğin `main`'e birleştirilmeden canlı sitede görünmeyeceğini söyle.
+- Commit iletisi Türkçe ve kısa olsun, uygulamanın adıyla başlasın. Örnek: `Tünel Yarışı: görüntü kalitesini artır`

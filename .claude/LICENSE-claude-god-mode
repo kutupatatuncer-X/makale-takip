@@ -1,7 +1,7 @@
-The files in .claude/agents/ and .claude/CLAUDE.md, and .claudeignore, come from
+The files in .claude/agents/ and .claudeignore come from
 https://github.com/Itachi-1824/claude-god-mode (commit 7e02cae).
-Modified: CLAUDE.md (references to tools that are not installed removed or adapted),
-agents/researcher.md (description quoted so that its YAML parses).
+Modified: agents/researcher.md (description quoted so that its YAML parses).
+.claude/CLAUDE.md was written for this repository and is not from that project.
 
 MIT License
 
